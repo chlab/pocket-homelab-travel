@@ -1,3 +1,4 @@
+import { IconPicker } from './ActivityIcon'
 import { useSearchParams } from 'react-router-dom'
 import { PlanEditor, PlanLinks, livePlans } from './Planning'
 import type { Plan } from '../../lib/types'
@@ -206,6 +207,7 @@ function Editor({initial,busy,cancel,save}: {
     }}>
       <Field label="Activity name"><input required maxLength={160} value={a.name} onChange={e=>update({name:e.target.value})}/></Field>
       <Field label="Category"><Choice required label="Category" options={ov.activity_categories} value={a.category} change={category=>update({category})}/></Field>
+      <IconPicker activity={a} change={icon => update({icon})}/>
       <Field label="Region"><input list="activity-regions" value={a.region} onChange={e=>update({region:e.target.value})}/></Field>
       <datalist id="activity-regions">{[...new Set(ov.activities.map(x=>x.region))].map(r=><option key={r}>{r}</option>)}</datalist>
       <Field label="Difficulty"><Choice options={levels} label="Unspecified" value={a.difficulty} change={difficulty=>update({difficulty})}/></Field>

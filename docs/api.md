@@ -121,6 +121,8 @@ curl -fsS "$base" | jq 'map(select(.id == 3))[0] | .place_ids = []' |
   curl -fsS -X PUT -H 'Content-Type: application/json' --data-binary @- "$base/3"
 ```
 
+Optional `icon` applies to every scheduled visit. Omit it or send an empty string to follow the category, send `none` to hide the icon, or choose a symbol such as `boot`, `climber` or `car`. See `activityIcons` in `internal/server/activities.go` for supported names. Include the current override when replacing an activity.
+
 Only name and category are required. The overview lists valid categories in `activity_categories`. Put route details, gear and other activity-specific information in searchable free-form `notes`. Supported categories are hiking, climbing, canoeing, kayaking, cycling, camping, swimming, excursions, culture, events, food, task and other.
 
 Durations use days, including fractions. A missing maximum defaults to the minimum. Zero for both means unspecified. Months are unique integers from 1 to 12. Difficulty accepts easy, moderate, hard or expert. Booking accepts none, recommended or required. Empty strings mean unknown. Links use HTTP(S) and dates use YYYY-MM-DD.

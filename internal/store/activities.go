@@ -11,6 +11,7 @@ type ActivityDetails struct {
 	To          string   `json:"window_end,omitempty"`
 	Days        int      `json:"window_days,omitempty"`
 	Name        string   `json:"name"`
+	Icon        string   `json:"icon,omitempty"`
 	Category    string   `json:"category"`
 	Description string   `json:"description"`
 	Region      string   `json:"region"`

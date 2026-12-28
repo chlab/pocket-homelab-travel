@@ -1,3 +1,4 @@
+import { activityIcon } from './ActivityIcon'
 import type { Plan } from '../../lib/types'
 import { livePlans, includesDay, moving, newPlan, sleeping } from './Planning'
 import { useState } from 'react'
@@ -130,7 +131,7 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
             title={activity?.name+' · '+p.status} aria-label={activity?.name+' '+p.start_date+' – '+p.end_date}
             draggable={canEdit} onDragStart={e=>e.dataTransfer.setData('application/x-move',String(p.id))}
             onDragEnd={()=>setOver(null)} onClick={()=>{select(part.includes(selected)?selected:part[0]);planVisit(p)}}>
-              <span className="visit-label">{!first?'← ':p.start_time?p.start_time+' ':''}{p.status==='booked'?'✓ ':p.status==='tentative'?'? ':''}{activity?.name}{!last?' →':''}</span>
+              <span className="visit-label">{activityIcon(activity, 14)}{!first?'← ':p.start_time?p.start_time+' ':''}{p.status==='booked'?'✓ ':p.status==='tentative'?'? ':''}{activity?.name}{!last?' →':''}</span>
               {canEdit && last && <span className="resize-grip" title="Drag to change end date" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('application/x-resize',String(p.id))}} aria-label="Resize visit"/>}
           </button>
         })}
@@ -187,7 +188,7 @@ export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
     </>}<h4>Day plan</h4>
     {!rows.length && <span className="muted small">Free day</span>}
     {rows.map(r=><button key={r.key} className="detail-line" disabled={!r.onClick} onClick={r.onClick}>
-      <span>{r.icon}</span><span>{time(r) && time(r)+' · '}{r.title}
+      {r.icon && <span>{r.icon}</span>}<span>{time(r) && time(r)+' · '}{r.title}
       {(r.place?.description || r.sub) && <small>{r.place?.description || r.sub}</small>}</span>
     </button>)}
   </Card>

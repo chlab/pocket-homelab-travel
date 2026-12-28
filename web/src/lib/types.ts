@@ -146,6 +146,7 @@ export const PLACE_STATUS_LABEL: Record<string, string> = { idea: 'Idea', planne
 export const WX_ICON = (code: number) => code === 0 ? '☀️' : code <= 2 ? '🌤' : code === 3 ? '☁️' : code <= 49 ? '🌫' : code <= 59 ? '🌦' : code <= 69 ? '🌧' : code <= 79 ? '🌨' : code <= 84 ? '🌦' : code <= 94 ? '🌨' : '⛈'
 
 export interface TripActivity {
+  icon?: string
   window_start?:string
   window_end?:string
   window_days?:number

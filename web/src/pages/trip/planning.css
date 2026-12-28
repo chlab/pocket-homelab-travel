@@ -62,3 +62,9 @@ select.act-select:not([multiple]), .plan-fields select:not([multiple]) {
     background-image: none;
   }
 }
+
+.visit-label .icon { display:inline-block; vertical-align:-.18em; margin-right:4px }
+@container (max-width:600px) {
+  .visit-bar { padding-inline:2px }
+  .visit-label .icon { width:12px; height:12px; margin-right:2px }
+}

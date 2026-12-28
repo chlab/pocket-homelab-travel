@@ -16,7 +16,16 @@ var activityCategories = []string{
 	"excursions", "food", "hiking", "kayaking", "other", "swimming", "task",
 }
 
+var activityIcons = []string{
+	"", "none", "boot", "climber", "canoe", "kayak", "bike", "tent", "swimmer",
+	"utensils", "ticket", "landmark", "compass", "clipboard", "car", "wrench",
+	"file", "backpack", "coffee", "ferry", "plane", "train", "mountain", "route", "pin",
+}
+
 func validateActivity(a *store.TripActivity, cover []byte) string {
+	if !slices.Contains(activityIcons, a.Icon) {
+		return "Choose a supported activity icon"
+	}
 	a.Name = strings.TrimSpace(a.Name)
 	a.Region = strings.TrimSpace(a.Region)
 	if !slices.Contains(activityCategories, a.Category) || a.Name == "" || len([]rune(a.Name)) > 160 {

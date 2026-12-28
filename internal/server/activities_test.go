@@ -60,6 +60,16 @@ func TestActivityLibrary(t *testing.T) {
 	if err := json.Unmarshal(call("PUT", item, input, 200), &act); err != nil || act.Category != "task" || act.Notes != input["notes"] {
 		t.Fatal("notes lost on category change")
 	}
+	input["icon"] = "invalid"
+	call("PUT", item, input, 400)
+	for _, icon := range []string{"car", "none", ""} {
+		input["icon"] = icon
+		call("PUT", item, input, 200)
+		var view struct{ Activities []store.TripActivity }
+		if json.Unmarshal(call("GET", base+"/overview", nil, 200), &view) != nil || len(view.Activities) != 1 || view.Activities[0].Icon != icon {
+			t.Fatalf("icon %q did not round trip", icon)
+		}
+	}
 	check("New crag", 0)
 	call("GET", item+"/cover", nil, 200)
 	input["cover"] = ""

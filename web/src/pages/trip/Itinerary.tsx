@@ -1,3 +1,4 @@
+import { activityIcon } from './ActivityIcon'
 import { Alternatives } from './Alternatives'
 import { bookingDates } from './Reservations'
 import { useSearchParams } from 'react-router-dom'
@@ -17,7 +18,7 @@ import { PlanModal } from './ai'
 
 import { MonthGrid, DayDetails } from './MonthGrid'
 
-export type Row = { key: string; when: string; kind: 'deadline' | 'plan' | 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
+export type Row = { key: string; when: string; kind: 'deadline' | 'plan' | 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: React.ReactNode; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
 
 export function Itinerary() {
   const { ov, all, branch, trip, weather, timeline, route, canEdit, edit, reload, go } = useTrip()
@@ -57,7 +58,7 @@ export function Itinerary() {
       const offset=daysBetween(visit.start_date,d)
       const s=visit.stages.find(x=>x.offset===offset)
       const routes=s?.routes.map(id=>ov.activities.find(x=>x.id===id)?.name)
-      rows.push({key:'plan'+visit.id,when:offset===0 && visit.start_time || '99:000',kind:'plan',icon:'◆',
+      rows.push({key:'plan'+visit.id,when:offset===0 && visit.start_time || '99:000',kind:'plan',icon:activityIcon(a),
         title:[a?.name,s?.title!==a?.name && s?.title].filter(Boolean).join(' · '),
         sub:[s?.description||a?.description,visit.notes,routes?.join(', '),s?.overnight].filter(Boolean).join(' · '),
         onClick:()=>planVisit(visit)})
@@ -130,7 +131,7 @@ export function Itinerary() {
                     <div key={r.key} className={`item ${r.kind === 'journey' || r.kind === 'visit' ? 'recorded' : ''} ${dragId != null && r.place?.id === dragId ? 'dragging' : ''}`} draggable={canEdit && !!r.place} onDragStart={() => r.place && setDragId(r.place.id)} onDragEnd={() => { setDragId(null); setOver(null) }}
                       onDragOver={e => { if (dragId != null && r.place) { e.preventDefault(); e.stopPropagation(); setOver(d) } }} onDrop={e => { if (r.place) { e.preventDefault(); e.stopPropagation(); drop(d, r.key) } }} onClick={r.onClick}>
                       <span className="time">{r.when.startsWith('99:') ? '' : fmtClock(r.when)}</span>
-                      <span className={`ico ${r.cls || ''} ${r.place?.status === 'visited' ? 'visited' : ''}`}>{r.icon}</span>
+                      {r.icon && <span className={`ico ${r.cls || ''} ${r.place?.status === 'visited' ? 'visited' : ''}`}>{r.icon}</span>}
                       <span className="txt"><span className="title">{r.title}{r.place?.status === 'booked' && <span className="badge warn">booked</span>}{r.place?.status === 'skipped' && <span className="badge">skipped</span>}</span>{r.sub && <span className="sub">{r.sub}</span>}</span>
                       {r.place && canEdit && <span className={`check ${r.place.status === 'visited' ? 'on' : ''}`} title={r.place.status === 'visited' ? 'Visited' : 'Mark visited'} onClick={e => { e.stopPropagation(); toggleVisited(r.place!) }}>{r.place.status === 'visited' ? <Icon name="check" size={14} strokeWidth={2.6} /> : null}</span>}
                     </div>
