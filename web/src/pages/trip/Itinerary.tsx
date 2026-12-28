@@ -10,7 +10,9 @@ import { useTrip } from './ctx'
 import { lodgingSub, placeSub, transportSub } from './Overview'
 import { PlanModal } from './ai'
 
-type Row = { key: string; when: string; kind: 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
+import { MonthGrid, DayDetails } from './MonthGrid'
+
+export type Row = { key: string; when: string; kind: 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
 
 export function Itinerary() {
   const { ov, trip, weather, timeline, route, canEdit, edit, patch } = useTrip()
@@ -22,8 +24,11 @@ export function Itinerary() {
   const [plan, setPlan] = useState(false)
   const today = todayISO()
   const unit = settings?.distance_unit || 'km'
+  const [month, setMonth] = useState(true)
+  const [selection, select] = useState(today)
   const days = dateRange(trip.start_date, trip.end_date)
   if (days.length === 0) return <Empty title="Set the trip dates first">The itinerary is one column per day; places, stays and transport fall into place by date.</Empty>
+  const selected = days.includes(selection) ? selection : days[0]
   const ideas = ov.places.filter(p => !p.day_date)
   const rowsFor = (d: string): Row[] => {
     const rows: Row[] = []
@@ -58,18 +63,22 @@ export function Itinerary() {
   }
   const hasRecorded = timeline.length > 0
   return (
+    <>
+    <div className="row wrap itinerary-controls">
+      <div className="segmented" role="group" aria-label="Itinerary view">
+        {['Month', 'List'].map((label, i) => <button key={label} aria-pressed={month === (i === 0)} className={month === (i === 0) ? 'active' : ''} onClick={() => setMonth(i === 0)}>{label}</button>)}
+      </div>
+      <span className="muted small">{days.length} days · {ov.places.length - ideas.length} scheduled · {ideas.length} ideas</span>
+      <span className="spacer" />
+      {canEdit && ov.integrations.ai.configured && <button type="button" className="btn sm" onClick={() => setPlan(true)}><Icon name="sparkles" size={14} />Plan my days</button>}
+      {hasRecorded && <label className="row small muted" style={{ gap: 4 }}><input type="checkbox" checked={showRecorded} onChange={e => setShowRecorded(e.target.checked)} style={{ width: 'auto' }} /> show Dawarich</label>}
+    </div>
     <div className="itin-grid">
       {plan && <PlanModal onClose={() => setPlan(false)} />}
+      {month ? <MonthGrid {...{days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop}} /> :
       <Card flush>
-        <div className="pad" style={{ paddingBottom: 0 }}>
-          <div className="row wrap" style={{ marginBottom: 6 }}>
-            <span className="muted small">{days.length} days · drag places between days to reschedule · tick when visited</span>
-            <span className="spacer" />
-            {canEdit && ov.integrations.ai.configured && <button type="button" className="btn sm" onClick={() => setPlan(true)}><Icon name="sparkles" size={14} />Plan my days</button>}
-            {hasRecorded && <label className="row small muted" style={{ gap: 4 }}><input type="checkbox" checked={showRecorded} onChange={e => setShowRecorded(e.target.checked)} style={{ width: 'auto' }} /> show Dawarich</label>}
-          </div>
-        </div>
-        <div className="pad" style={{ paddingTop: 0 }}>
+        <div className="pad">
+          <span className="muted small">Drag places between days to reschedule · tick when visited</span>
           {days.map((d, i) => {
             const rows = rowsFor(d)
             const wx = weather.find(w => w.date === d)
@@ -79,6 +88,7 @@ export function Itinerary() {
                 <div className="day-head">
                   <h3>Day {i + 1}{d === today && ' · today'}</h3>
                   <div className="muted">{weekday(d, true)}, {fmtDate(d, false)}</div>
+                  {ov.overnights?.[d] && <span><Icon name="moon" size={14} /> {ov.overnights[d]}</span>}
                   {(wx || km) && <div className="wx">{wx && <span><span className="big">{WX_ICON(wx.code)}</span> {Math.round(wx.tmax)}° <span className="muted">/ {Math.round(wx.tmin)}°</span></span>}{km != null && km > 0 && <span className="muted" title="Recorded by Dawarich"><Icon name="route" size={13} />{fmtKm(km, unit)}</span>}</div>}
                 </div>
                 <div className={`day-items ${over === d ? 'over' : ''}`} onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver(d) } }} onDragLeave={() => setOver(o => o === d ? null : o)} onDrop={e => { e.preventDefault(); drop(d) }}>
@@ -98,17 +108,20 @@ export function Itinerary() {
             )
           })}
         </div>
-      </Card>
+      </Card>}
       <div>
+        {month && <DayDetails key={selected} day={selected} rows={rowsFor(selected)} />}
+
         <Card title={`Ideas · ${ideas.length}`} actions={canEdit && <button type="button" className="btn ghost sm" onClick={() => edit('place', null, {})}><Icon name="plus" size={14} />Add</button>}>
           {ideas.length === 0 ? <p className="muted small">Every place has a day. Add more ideas from the Places tab or Discover on the map.</p> : (
             <div className="day-items" onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver('') } }} onDrop={e => { e.preventDefault(); drop('') }}>
-              {ideas.map(p => <div key={p.id} className={`item ${dragId === p.id ? 'dragging' : ''}`} draggable={canEdit} onDragStart={() => setDragId(p.id)} onDragEnd={() => { setDragId(null); setOver(null) }} onClick={() => edit('place', p)}><span className="ico">{PLACE_ICONS[p.category] || '📍'}</span><span className="txt"><span className="title">{p.name}</span><span className="sub">{placeSub(p) || p.category}</span></span>{canEdit && <span className="drag-handle"><Icon name="grip" size={16} strokeWidth={2.8} /></span>}</div>)}
+              {ideas.map(p => <div key={p.id} className={`item ${dragId === p.id ? 'dragging' : ''}`} draggable={canEdit} onDragStart={e => { e.dataTransfer.setData('text/plain', p.name); setDragId(p.id) }} onDragEnd={() => { setDragId(null); setOver(null) }} onClick={() => edit('place', p)}><span className="ico">{PLACE_ICONS[p.category] || '📍'}</span><span className="txt"><span className="title">{p.name}</span><span className="sub">{placeSub(p) || p.category}</span></span>{canEdit && <span className="drag-handle"><Icon name="grip" size={16} strokeWidth={2.8} /></span>}</div>)}
             </div>
           )}
           <p className="muted small mt-sm">Drag an idea onto a day to schedule it; drop a scheduled place here to unschedule.</p>
         </Card>
       </div>
     </div>
+    </>
   )
 }

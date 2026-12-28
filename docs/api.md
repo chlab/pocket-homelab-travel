@@ -15,6 +15,10 @@ All endpoints live under `/api/v1`. Authenticate with the session cookie (the UI
 | POST | `/trips/{id}/duplicate` | `{name, start_date}` |
 | POST | `/trips/{id}/refresh` | Drop caches, re-sync the costs from Pocket Money |
 
+## Overnight locations
+
+`GET /trips/{id}/overview` includes an `overnights` map of local dates to sleeping locations. Editors can use `PUT /trips/{id}/overnights/{YYYY-MM-DD}` with `{"location":"Lake camp"}` to override one night. An empty string clears it. Returns the updated map. Lodging reservations remain unchanged.
+
 ## Items
 
 `/trips/{id}/places`, `/lodging`, `/transport`, `/expenses`, `/journal`, `/documents` — `GET` list, `POST` create, `PUT /{itemId}` update (only sent fields change), `DELETE /{itemId}`.
