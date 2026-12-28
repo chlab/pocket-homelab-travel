@@ -96,14 +96,14 @@ export default function TripPage() {
   // ?add=place|expense|lodging|transport|journal (the New menu, shortcuts, links) opens that form on this trip
   const addKind = params.get('add') as EditKind | null
   useEffect(() => {
-    if (!addKind || !ov || String(ov.trip.id) !== id) return
+    if (offline || !addKind || !ov || String(ov.trip.id) !== id) return
     const next = new URLSearchParams(params); next.delete('add'); setParams(next, { replace: true })
     if (ov.trip.role === 'viewer' || !ADD_KINDS.includes(addKind)) return
     const t = ov.trip, today = todayISO()
     const on = t.start_date && t.start_date <= today && t.end_date >= today
     const defaults: Record<string, unknown> = addKind === 'expense' ? { kind: on || (t.end_date && t.end_date < today) ? 'actual' : 'planned' } : addKind === 'journal' ? { date: on ? today : t.end_date || today } : {}
     setEditing({ kind: addKind, item: null, defaults })
-  }, [addKind, ov, id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [offline, addKind, ov, id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return <div className="callout danger"><Icon name="alert" size={15} /><span>{err} — <Link to="/trips">back to trips</Link></span></div>
   if (!state || !ov) return <Loading />

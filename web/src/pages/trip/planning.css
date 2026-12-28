@@ -36,3 +36,14 @@
 .branch-compare article { padding:14px; border:1px solid var(--border); border-radius:12px; overflow-wrap:anywhere }
 .branch-compare article>div { padding:12px; background:var(--surface-2); margin:10px 0; border-radius:9px; line-height:1.7 }
 .branch-compare .btn { margin-top:8px }
+.offline .create-btn,.offline [aria-label="New trip"] { display:none }
+.plan-drop { border:1px dashed var(--border-strong); border-radius:9px; color:var(--muted); padding:12px; text-align:center; font-size:12px }
+.plan-drop:hover { border-color:var(--accent) }
+.visit-bar { position:relative; hyphens:auto; overflow-wrap:normal }
+.visit-label { min-width:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; text-overflow:ellipsis }
+.resize-grip { position:absolute; top:0; right:0; bottom:0; width:9px; opacity:0; border-right:3px double currentColor }
+.visit-bar:hover .resize-grip { opacity:.9 }
+@container (max-width:600px) {
+ .visit-bar .visit-label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; width:100%; line-height:1.7 }
+ .month-stay span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+}

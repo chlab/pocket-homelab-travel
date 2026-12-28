@@ -14,7 +14,7 @@ export function forBranch(all:Overview,id:number):Overview {
   const hidden=new Set(all.plans.filter(p=>!plans.includes(p)).flatMap(p=>Object.keys(p.sources).map(Number)))
   return {...all,plans,
     activity_entries:all.activity_entries.filter(e=>!hidden.has(e.id)),
-    places:all.places.map(p=>hidden.has(p.id)||!outside(p.day_date)?{...p,day_date:''}:p),
+    places:all.places,
     overnights:Object.fromEntries(Object.entries(all.overnights).filter(([d])=>outside(d)))}
 }
 

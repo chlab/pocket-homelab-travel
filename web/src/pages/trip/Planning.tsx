@@ -36,7 +36,7 @@ export function PlanLinks({activity,open}: {activity:TripActivity;open:(p:Plan)=
   </div>
 }
 
-export function Planner({day,open}:{day:string;open:(p:Plan)=>void}) {
+export function Planner({day,open,unschedule}:{day:string;open:(p:Plan)=>void;unschedule:(p:Plan)=>void}) {
   const {ov,canEdit}=useTrip()
   const [q,search]=useState('')
   const [all,show]=useState(false)
@@ -57,19 +57,22 @@ export function Planner({day,open}:{day:string;open:(p:Plan)=>void}) {
         <span>{a.name}<small>{[cap(a.category),a.region].filter(Boolean).join(' · ')}</small></span><span>＋</span>
       </button>)}
     </div>
-    <small>Choose a day or drag an idea onto the calendar.</small>
+    <div className="plan-drop" onDragOver={e=>{if(e.dataTransfer.types.includes('application/x-move'))e.preventDefault()}}
+      onDrop={e=>{e.preventDefault();const p=ov.plans.find(x=>x.id===Number(e.dataTransfer.getData('application/x-move')));if(p)unschedule(p)}}>
+      Drag a visit here to unschedule
+    </div>
   </Card>
 }
 
-type EditorProps = { initial:Plan; close:()=>void; saved?:(d:string)=>void }
-export function PlanEditor({initial,close,saved}:EditorProps) {
+type EditorProps = { initial:Plan; unschedule?:boolean; close:()=>void; saved?:(d:string)=>void }
+export function PlanEditor({initial,close,saved,unschedule=false}:EditorProps) {
   const {ov,trip,canEdit,patch,reload,branch,chooseBranch,all}=useTrip()
   const {toast}=useToast()
   const [p,set]=useState<Plan>(()=>({...initial,branch_id:initial.branch_id??(ov.branches.some(b=>b.id===branch&&b.start_date<=initial.start_date&&b.end_date>=initial.start_date)?branch:0)}))
   const [busy,working]=useState(false)
   const [error,fail]=useState('')
   const [confirmed,confirm]=useState(false)
-  const [removing,remove]=useState(false)
+  const [removing,remove]=useState(unschedule)
   const update=(values:Partial<Plan>)=>set(x=>({...x,...values}))
   const activity=ov.activities.find(a=>a.id===p.activity_id)!
   const dates=p.start_date&&p.end_date?dateRange(p.start_date,p.end_date):[]
@@ -83,6 +86,9 @@ export function PlanEditor({initial,close,saved}:EditorProps) {
   }
   async function save() {
     if(!canEdit||busy||locked)return
+    if(!removing && p.start_date===p.end_date && p.end_time && p.end_time<p.start_time){
+      fail('End time must be after the start time.');return
+    }
     working(true);fail('')
     const base=V1+'/trips/'+trip.id+'/plans'
     const url=base+'/'+p.id+'?version='+initial.version+'&confirm='+confirmed
@@ -94,7 +100,7 @@ export function PlanEditor({initial,close,saved}:EditorProps) {
       if(!removing)chooseBranch(p.branch_id||0)
       saved?.(removing?initial.start_date:p.start_date)
       close()
-    }catch(e){fail((e as Error).message)}
+    }catch(e){fail((e as Error).message);document.getElementById('plan-form')?.scrollIntoView({block:'start'})}
     finally{working(false)}
   }
   return <Modal title={activity.name} onClose={close} size="lg" footer={<>
@@ -103,6 +109,7 @@ export function PlanEditor({initial,close,saved}:EditorProps) {
     {canEdit && <button className="btn primary" type="submit" form="plan-form" disabled={busy||locked||(!removing&&invalid)}>{removing?'Confirm removal':'Save plan'}</button>}
   </>}>
     <form id="plan-form" className="plan-form" onSubmit={e=>{e.preventDefault();save()}}>
+      {error && <p className="callout danger" role="alert">{error}</p>}
       <div className="row wrap"><Link to={`/trips/${trip.id}/activities?activity=${activity.id}`} onClick={close}>Activity details ↗</Link>
         <span className="muted">{dates.length} {dates.length===1?'day':'days'}</span></div>
       {removing && <div className="callout">Remove this visit and its stages from the calendar? The library activity stays.</div>}
@@ -143,7 +150,7 @@ export function PlanEditor({initial,close,saved}:EditorProps) {
           })}
         </div>
       </fieldset>
-      {error && <p className="callout danger" role="alert">{error}</p>}
+
     </form>
   </Modal>
 }

@@ -129,9 +129,9 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
             style={{gridColumn:col+' / span '+part.length,gridRow:2+stays.length+(nightsAway.length?1:0)+lane}}
             title={activity?.name+' · '+p.status} aria-label={activity?.name+' '+p.start_date+' – '+p.end_date}
             draggable={canEdit} onDragStart={e=>e.dataTransfer.setData('application/x-move',String(p.id))}
-            onDragEnd={()=>setOver(null)} onClick={()=>{select(part[0]);planVisit(p)}}>
-              <span>{!first?'← ':p.start_time?p.start_time+' ':''}{p.status==='booked'?'✓ ':p.status==='tentative'?'? ':''}{activity?.name}{!last?' →':''}</span>
-              {canEdit && last && <span className="resize-grip" title="Drag to change end date" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('application/x-resize',String(p.id))}}>Ⅱ</span>}
+            onDragEnd={()=>setOver(null)} onClick={()=>{select(part.includes(selected)?selected:part[0]);planVisit(p)}}>
+              <span className="visit-label">{!first?'← ':p.start_time?p.start_time+' ':''}{p.status==='booked'?'✓ ':p.status==='tentative'?'? ':''}{activity?.name}{!last?' →':''}</span>
+              {canEdit && last && <span className="resize-grip" title="Drag to change end date" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('application/x-resize',String(p.id))}} aria-label="Resize visit"/>}
           </button>
         })}
         {nightsAway.map(({location,col,length}) => <div key={col} className="month-stay override"
@@ -149,7 +149,7 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
 }
 
 export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
-  const { ov, trip, canEdit:editable, edit, patch } = useTrip()
+  const { ov, branch, trip, canEdit:editable, edit, patch } = useTrip()
   const canEdit=editable&&trip.start_date<=day&&day<=trip.end_date
   const { toast } = useToast()
   const stays = ov.lodging.filter(l => l.check_in && l.check_in.slice(0,10) <= day && day < l.check_out.slice(0,10))
@@ -173,7 +173,8 @@ export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
     {stays.map(l => <button key={l.id} className="detail-line" onClick={()=>edit('lodging',l)}>
       <Icon name="bed" size={16}/><span>{current && 'Reserved · '}{l.name}</span>
     </button>)}
-    {canEdit && (draft === null ?
+    {canEdit && branch!==0 && <small>Set the overnight in the alternative’s daily stage.</small>}
+    {canEdit && !branch && (draft === null ?
       <button className="btn ghost sm" onClick={()=>setDraft(current)}>{current || stays.length ? 'Change overnight' : 'Set location'}</button> :
       <form onSubmit={e=>{e.preventDefault();save(draft.trim())}}>
         <input autoFocus aria-label="Overnight location" placeholder="Town, hut or campsite" maxLength={160} value={draft} onChange={e=>setDraft(e.target.value)}/>

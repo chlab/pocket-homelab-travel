@@ -51,6 +51,7 @@ export default function Layout() {
 
   /** Add a trip here, or open the trip and its form (`?add=` on the trip page). */
   const add = (kind: AddKind, t?: Trip) => {
+    if(offline)return
     closeDrawer()
     if (kind === 'trip') { setNewTrip(true); return }
     const trip = t || target
@@ -107,7 +108,7 @@ export default function Layout() {
   ]
 
   return (
-    <div className={`app ${sidebarOpen ? 'with-sidebar' : 'no-sidebar'} ${mobile ? 'is-mobile' : ''} ${drawer ? 'drawer-mode' : ''}`}>
+    <div className={`app ${offline?'offline':''} ${sidebarOpen ? 'with-sidebar' : 'no-sidebar'} ${mobile ? 'is-mobile' : ''} ${drawer ? 'drawer-mode' : ''}`}>
       {drawer && sidebarOpen && <div className="drawer-backdrop" onClick={e => { if (e.timeStamp - drawerOpenedAt.current > 400) setSidebarOpen(false) }} />}
       <div className={`sidebar-wrap ${sidebarOpen ? 'open' : ''}`}>
         <Sidebar onAdd={add} onNavigate={closeDrawer} target={target} />
@@ -116,7 +117,7 @@ export default function Layout() {
         <TopBar onMenu={toggleSidebar} onPalette={() => setPalette(true)} mobile={mobile} compact={narrow} sidebarOpen={sidebarOpen} trip={current} tripId={tm?.params.id} />
         <main className="content"><div className="content-inner">{offline && <div role="status" className="plan-warning">Offline · Saved data only. Editing is disabled.</div>}<Outlet /></div></main>
       </div>
-      {mobile && <button type="button" className="fab" aria-label="New" title="New" aria-haspopup="menu" aria-expanded={!!fabMenu} onClick={e => setFabMenu(fabMenu ? null : rectOf(e.currentTarget))}><Icon name="plus" size={26} strokeWidth={2.2} /></button>}
+      {mobile && !offline && <button type="button" className="fab" aria-label="New" title="New" aria-haspopup="menu" aria-expanded={!!fabMenu} onClick={e => setFabMenu(fabMenu ? null : rectOf(e.currentTarget))}><Icon name="plus" size={26} strokeWidth={2.2} /></button>}
       {fabMenu && <Menu anchor={fabMenu} align="right" items={addItems(add, target)} onClose={() => setFabMenu(null)} width={230} />}
       {palette && <CommandPalette onClose={() => setPalette(false)} commands={commands} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}

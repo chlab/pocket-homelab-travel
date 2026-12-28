@@ -79,6 +79,8 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
   const [busy, setBusy] = useState(false)
   const [del, setDel] = useState(false)
   const [tab, setTab] = useState<'main' | 'more'>('main')
+  const {all,canEdit}=useTrip()
+  const sourcePlan=item&&all.plans.find(p=>p.sources[item.id]!=null)
   const stage = !!defaults.activityEntry
   const [wikiBusy, setWikiBusy] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
@@ -130,9 +132,9 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
             <div className="small muted row" style={{ marginTop: 4, gap: 4, flexWrap: 'wrap' }}>{f.lat != null ? <><Icon name="pin" size={13} />{picked || f.address || `${f.lat.toFixed(5)}, ${f.lng!.toFixed(5)}`} <a href="#" onClick={e => { e.preventDefault(); setF(x => ({ ...x, lat: null, lng: null })); setPicked('') }}>clear</a></> : 'No location yet — the place will not show on the map.'}</div>
           </Field>
           <div className="two-col tight">
-            <Field label="Day"><Select value={f.day_date || ''} onChange={v => set('day_date', v)} options={days.map((d, i) => ({ value: d, label: `Day ${i + 1} · ${fmtDate(d, false)}` }))} placeholder="Unscheduled (idea)" clearLabel="Unscheduled" /></Field>
+            <Field label="Day" help={sourcePlan?'Use the itinerary bar to change planned dates.':undefined}><Select disabled={!!sourcePlan} value={f.day_date || ''} onChange={v => set('day_date', v)} options={days.map((d, i) => ({ value: d, label: `Day ${i + 1} · ${fmtDate(d, false)}` }))} placeholder="Unscheduled (idea)" clearLabel="Unscheduled" /></Field>
             <div className="two-col tight">
-              <Field label="Time"><input type="time" value={f.start_time || ''} onChange={e => set('start_time', e.target.value)} /></Field>
+              <Field label="Time"><input type="time" disabled={!!sourcePlan} value={f.start_time || ''} onChange={e => set('start_time', e.target.value)} /></Field>
               <Field label="Duration (min)"><input type="number" min={0} step={15} value={f.duration_min || ''} onChange={e => set('duration_min', Number(e.target.value))} placeholder="90" /></Field>
             </div>
           </div>
@@ -158,11 +160,11 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
           {!item && <p className="muted small">Photos are looked up automatically once the place is saved (Wikipedia and Wikimedia Commons); you can add your own afterwards.</p>}
         </>}
         <div className="form-actions">
-          {item && <button type="button" className="btn ghost danger-text" onClick={() => setDel(true)}>Delete</button>}
+          {item && canEdit && !sourcePlan && <button type="button" className="btn ghost danger-text" onClick={() => setDel(true)}>Delete</button>}
           {item && f.lat != null && <><a className="btn ghost sm" href={gmaps(f.lat, f.lng!)} target="_blank" rel="noreferrer"><Icon name="external" size={13} />Google Maps</a><a className="btn ghost sm" href={appleMaps(f.lat, f.lng!)} target="_blank" rel="noreferrer"><Icon name="external" size={13} />Apple Maps</a></>}
           <span className="spacer" />
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" disabled={busy}>{item ? 'Save' : 'Add place'}</button>
+          <button className="btn primary" disabled={busy||!canEdit}>{item ? 'Save' : 'Add place'}</button>
         </div>
       </form>
       {del && <Confirm title={`Remove ${item?.name}?`} message={stage ? "Remove this entry and its photos? The library activity will stay." : "The place and its photo are deleted from this trip."} onCancel={() => setDel(false)} onConfirm={remove} />}
