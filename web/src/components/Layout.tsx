@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api, V1 } from '../lib/api'
+import { forgetTripData, useOffline } from '../lib/offline'
 import { useApp } from '../lib/app-context'
 import type { Trip } from '../lib/types'
 import { todayISO } from '../lib/format'
@@ -19,6 +20,7 @@ const SIDEBAR_KEY = 'pt-sidebar'
 export type AddKind = 'trip' | 'place' | 'expense' | 'lodging' | 'transport' | 'journal'
 
 export default function Layout() {
+  const offline=useOffline()
   const { trips, reloadTrips } = useApp()
   const navigate = useNavigate()
   const loc = useLocation()
@@ -112,7 +114,7 @@ export default function Layout() {
       </div>
       <div className="main">
         <TopBar onMenu={toggleSidebar} onPalette={() => setPalette(true)} mobile={mobile} compact={narrow} sidebarOpen={sidebarOpen} trip={current} tripId={tm?.params.id} />
-        <main className="content"><div className="content-inner"><Outlet /></div></main>
+        <main className="content"><div className="content-inner">{offline && <div role="status" className="plan-warning">Offline · Saved data only. Editing is disabled.</div>}<Outlet /></div></main>
       </div>
       {mobile && <button type="button" className="fab" aria-label="New" title="New" aria-haspopup="menu" aria-expanded={!!fabMenu} onClick={e => setFabMenu(fabMenu ? null : rectOf(e.currentTarget))}><Icon name="plus" size={26} strokeWidth={2.2} /></button>}
       {fabMenu && <Menu anchor={fabMenu} align="right" items={addItems(add, target)} onClose={() => setFabMenu(null)} width={230} />}
@@ -139,7 +141,7 @@ function TopBar({ onMenu, onPalette, mobile, compact, sidebarOpen, trip, tripId 
     api.get<Trip>(`${V1}/trips/${tripId}`).then(t => { if (live) setName(t.name) }).catch(() => {})
     return () => { live = false }
   }, [tripId, trip])
-  const signOut = async () => { await api.post(`${V1}/auth/logout`).catch(() => {}); setUser(null); navigate('/login') }
+  const signOut = async () => { await forgetTripData(); await api.post(`${V1}/auth/logout`).catch(() => {}); setUser(null); navigate('/login') }
   const avatarMenu = (): MenuItem[] => [
     { heading: user?.name || user?.email || '' },
     { label: 'Profile', icon: 'user', onSelect: () => navigate('/settings/profile') },

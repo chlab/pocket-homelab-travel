@@ -7,6 +7,7 @@ import { daysBetween, fmtRange, plural, todayISO } from '../lib/format'
 import { Loading, Tabs, useToast } from '../components/ui'
 import { Icon } from '../components/icons'
 import { TRIP_TABS } from '../components/CommandPalette'
+import { savedAt, useOffline } from '../lib/offline'
 import { useApp } from '../lib/app-context'
 import { TripCtx, type EditKind } from './trip/ctx'
 import { OverviewTab } from './trip/Overview'
@@ -30,6 +31,8 @@ export default function TripPage() {
   const { id, tab = 'overview' } = useParams()
   const navigate = useNavigate()
   const { toast } = useToast()
+  const offline=useOffline()
+  const [last,setLast]=useState('')
   const { reloadTrips } = useApp()
   const [params, setParams] = useSearchParams()
   const [ov, setOv] = useState<Overview | null>(null)
@@ -47,6 +50,20 @@ export default function TripPage() {
   }, [base])
   useEffect(() => { reload() }, [reload])
 
+  useEffect(()=>{
+    let timer:number|undefined
+    const refresh=()=>{void reload(); void reloadTrips()}
+    const afterWrite=(event:Event)=>{
+      const url=(event as CustomEvent<string>).detail
+      if(!url.startsWith(base+'/'))return
+      window.clearTimeout(timer)
+      timer=window.setTimeout(()=>{void api.get<Overview>(base+'/overview').then(setOv).catch(()=>{})},150)
+    }
+    window.addEventListener('pt:written',afterWrite)
+    window.addEventListener('pt:reconnected',refresh)
+    return ()=>{window.clearTimeout(timer);window.removeEventListener('pt:written',afterWrite);window.removeEventListener('pt:reconnected',refresh)}
+  },[base,reload,reloadTrips])
+  useEffect(()=>{void savedAt(base+'/overview').then(stamp=>setLast(stamp?new Date(stamp).toLocaleString():''))},[base,ov,offline])
   const loadExternal = useCallback(async (refresh = false) => {
     const q = refresh ? '?refresh=1' : ''
     const errs: Record<string, string> = {}
@@ -69,9 +86,9 @@ export default function TripPage() {
   const edit = useCallback((kind: EditKind, item?: unknown, defaults?: Record<string, unknown>) => setEditing({ kind, item, defaults }), [])
 
   const state = useMemo(() => ov ? ({
-    ov, trip: ov.trip, canEdit: ov.trip.role !== 'viewer', isOwner: ov.trip.role === 'owner',
+    ov, trip: ov.trip, canEdit: !offline && ov.trip.role !== 'viewer', isOwner: ov.trip.role === 'owner',
     reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go,
-  }) : null, [ov, reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go])
+  }) : null, [ov, offline, reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go])
 
   // ?add=place|expense|lodging|transport|journal (the New menu, shortcuts, links) opens that form on this trip
   const addKind = params.get('add') as EditKind | null
@@ -96,6 +113,7 @@ export default function TripPage() {
   const afterSave = async () => { close(); await reload(); reloadTrips() }
   return (
     <TripCtx.Provider value={state}>
+      {offline && <p className="small muted">{last?'Last saved '+last:'No saved snapshot yet'}</p>}
       <div className={`hero ${t.has_cover ? 'has-cover' : ''}`} style={heroStyle}>
         <div className="hero-body">
           <div>
@@ -104,6 +122,7 @@ export default function TripPage() {
             <div className="meta-line"><span><Icon name="pin" size={14} />{t.destination || 'No destination yet'}</span><span><Icon name="calendar" size={14} />{fmtRange(t.start_date, t.end_date)}</span>{t.days > 0 && <span>{plural(t.days, 'day')}</span>}{t.members && t.members.length > 1 && <span><Icon name="users" size={14} />{t.members.map(m => m.name.split(' ')[0]).join(', ')}</span>}</div>
           </div>
           <div className="row">
+            {last && <span className="small" title={'Last saved '+last}>Saved {last.split(', ').at(-1)}</span>}
             {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('place', null, {})}><Icon name="pin" size={15} />Place</button>}
             {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('expense', null, { kind: running || t.end_date < today ? 'actual' : 'planned' })}><Icon name="wallet" size={15} />Cost</button>}
             <button type="button" className="btn glass" onClick={() => edit('trip', t)}><Icon name="edit" size={15} />Edit</button>
