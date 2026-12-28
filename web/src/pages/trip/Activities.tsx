@@ -1,3 +1,6 @@
+import { useSearchParams } from 'react-router-dom'
+import { PlanEditor, PlanLinks, livePlans } from './Planning'
+import type { Plan } from '../../lib/types'
 import { useState } from 'react'
 import { api, V1 } from '../../lib/api'
 import { cap, fmtDate } from '../../lib/format'
@@ -51,7 +54,9 @@ export function Activities() {
   const { ov, trip, patch, canEdit, edit, reload } = useTrip()
   const { toast } = useToast()
   const [filters, setFilters] = useState<Record<string,string>>({})
-  const [active, setActive] = useState<number>()
+  const [params] = useSearchParams()
+  const [active, setActive] = useState<number | undefined>(Number(params.get('activity'))||0)
+  const [planning, plan] = useState<Plan>()
   const [draft, setDraft] = useState<Activity>()
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -62,9 +67,9 @@ export function Activities() {
     .sort((x,y)=>x.day_date.localeCompare(y.day_date) || x.sort_order-y.sort_order)
   const stages = (a: Activity) => entries.filter(e=>ov.entry_activities[e.id]===a.id)
   const planned = (a: Activity) => {
-    const dates = [...new Set(stages(a).map(e=>e.day_date).filter(Boolean))]
+    const dates = livePlans(ov).filter(p=>p.activity_id===a.id).map(p=>p.start_date)
     if (!dates.length) return ''
-    return 'Planned · '+fmtDate(dates[0])+(dates.length>1?' · '+dates.length+' days':'')
+    return 'Planned · '+fmtDate(dates[0])+(dates.length>1?' · '+dates.length+' visits':'')
   }
   const categories = ov.activity_categories
   const regions = [...new Set(all.map(a => a.region).filter(Boolean))].sort()
@@ -121,7 +126,7 @@ export function Activities() {
     </div>
     {!visible.length && <p>{all.length ? 'No matches. Try removing a filter.' : 'Add an activity to start your library.'}</p>}
     <div className="act-grid">
-      {visible.map(a => <article key={a.id} className="act-card">
+      {visible.map(a => <article key={a.id} className={planned(a)?"act-card is-planned":"act-card"}>
         <button className="act-open" onClick={()=>setActive(a.id)}>
           <Cover a={a}/>
           <span className="act-body">
@@ -132,15 +137,16 @@ export function Activities() {
             <small>{[a.best_months.map(m=>months[m-1]).join(' '),a.booking==='required' && 'Booking required'].filter(Boolean).join(' · ')}</small>
           </span>
         </button>
+        <PlanLinks activity={a} open={plan}/>
         {(canEdit || a.favourite) && <button className="act-star" aria-label={'Favourite '+a.name} aria-pressed={a.favourite} disabled={busy || !canEdit} onClick={()=>save({...a,favourite:!a.favourite})}><Icon name="star" size={18}/></button>}
       </article>)}
     </div>
-    {draft ? <Editor initial={draft} busy={busy} cancel={()=>setDraft(undefined)} save={save}/> :
+    {planning ? <PlanEditor initial={planning} close={()=>plan(undefined)}/> : draft ? <Editor initial={draft} busy={busy} cancel={()=>setDraft(undefined)} save={save}/> :
       selected && <Modal title={selected.name} onClose={()=>setActive(undefined)} footer={canEdit && <>
         <button className="btn danger" disabled={busy} onClick={()=>setConfirm(true)}>Delete</button>
         <button className="btn primary" disabled={busy} onClick={()=>setDraft(selected)}>Edit activity</button></>}>
         <div className="act-detail">
-          <Cover a={selected}/>
+          <Cover a={selected}/><PlanLinks activity={selected} open={plan}/>
           {!!selected.cover_version && <small>{selected.credit}</small>}
           <b>{[selected.region,duration(selected),cap(selected.difficulty)].filter(Boolean).join(' · ')}</b>
           {selected.description && <p>{selected.description}</p>}
@@ -149,7 +155,7 @@ export function Activities() {
             <dt>Reservations</dt><dd>{cap(selected.booking) || 'Check before going'}</dd>
           </dl>
           {selected.notes && <div><b>Notes</b><p>{selected.notes}</p></div>}
-          {stages(selected).length > 0 && <div><b>Itinerary</b>
+          {stages(selected).length > 0 && <div><b>Original entries</b>
             {stages(selected).map(e=><div key={e.id}>
               <button className="btn" onClick={()=>{setActive(undefined); edit('place',e,{activityEntry:ov.activity_entries.some(p=>p.id===e.id)})}}>
                 {e.day_date ? fmtDate(e.day_date) : 'Unscheduled'} · {e.name}
@@ -165,7 +171,7 @@ export function Activities() {
           {selected.last_verified && <small>Last verified {selected.last_verified}</small>}
         </div>
       </Modal>}
-    {confirm && <Confirm title="Delete activity?" message="Existing itinerary entries will remain as independent places." onConfirm={remove} onCancel={()=>setConfirm(false)}/>}
+    {confirm && <Confirm title="Delete activity?" message="This removes all its visits. Original imported entries will remain as independent places." onConfirm={remove} onCancel={()=>setConfirm(false)}/>}
   </>
 }
 function Editor({initial,busy,cancel,save}: {

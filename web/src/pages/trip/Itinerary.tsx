@@ -1,9 +1,12 @@
+import { useSearchParams } from 'react-router-dom'
+import { PlanEditor, Planner, livePlans, includesDay } from './Planning'
+import type { Plan } from '../../lib/types'
 import { useState } from 'react'
 import { api, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
 import type { Place } from '../../lib/types'
 import { LODGING_ICONS, PLACE_ICONS, TRANSPORT_ICONS, WX_ICON } from '../../lib/types'
-import { dateRange, fmtClock, fmtDate, fmtDateTime, fmtDuration, fmtKm, todayISO, weekday } from '../../lib/format'
+import { daysBetween, dateRange, fmtClock, fmtDate, fmtDateTime, fmtDuration, fmtKm, todayISO, weekday } from '../../lib/format'
 import { Card, Empty, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { useTrip } from './ctx'
@@ -12,7 +15,7 @@ import { PlanModal } from './ai'
 
 import { MonthGrid, DayDetails } from './MonthGrid'
 
-export type Row = { key: string; when: string; kind: 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
+export type Row = { key: string; when: string; kind: 'plan' | 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
 
 export function Itinerary() {
   const { ov, trip, weather, timeline, route, canEdit, edit, reload } = useTrip()
@@ -25,14 +28,27 @@ export function Itinerary() {
   const today = todayISO()
   const unit = settings?.distance_unit || 'km'
   const [month, setMonth] = useState(true)
-  const [selection, select] = useState(today)
+  const [params]=useSearchParams()
+  const [selection, select] = useState(params.get('date')||today)
+  const [planning,planVisit]=useState<Plan>()
   const days = dateRange(trip.start_date, trip.end_date)
   if (days.length === 0) return <Empty title="Set the trip dates first">The itinerary is one column per day; places, stays and transport fall into place by date.</Empty>
   const selected = days.includes(selection) ? selection : days[0]
-  const entries = [...ov.places, ...ov.activity_entries]
+  const used = new Set(ov.plans.flatMap(p=>Object.keys(p.sources).map(Number)))
+  const entries = [...ov.places, ...ov.activity_entries].filter(p=>!used.has(p.id))
   const ideas = entries.filter(p => !p.day_date)
   const rowsFor = (d: string): Row[] => {
     const rows: Row[] = []
+    for (const visit of livePlans(ov).filter(p=>includesDay(p,d))) {
+      const a=ov.activities.find(x=>x.id===visit.activity_id)
+      const offset=daysBetween(visit.start_date,d)
+      const s=visit.stages.find(x=>x.offset===offset)
+      const routes=s?.routes.map(id=>ov.activities.find(x=>x.id===id)?.name)
+      rows.push({key:'plan'+visit.id,when:offset===0 && visit.start_time || '99:000',kind:'plan',icon:'◆',
+        title:[a?.name,s?.title!==a?.name && s?.title].filter(Boolean).join(' · '),
+        sub:[s?.description||a?.description,visit.notes,routes?.join(', '),s?.overnight].filter(Boolean).join(' · '),
+        onClick:()=>planVisit(visit)})
+    }
     for (const p of entries) if (p.day_date === d) rows.push({ key: `p${p.id}`, when: p.start_time || '99:' + String(p.sort_order).padStart(3, '0'), kind: 'place', icon: PLACE_ICONS[p.category] || '📍', title: p.name, sub: [p.duration_min ? fmtDuration(p.duration_min) : '', placeSub(p)].filter(Boolean).join(' · '), place: p, onClick: () => edit('place', p, { activityEntry: ov.activity_entries.some(e => e.id === p.id) }) })
     for (const t of ov.transport) if (t.depart_at.slice(0, 10) === d) rows.push({ key: `t${t.id}`, when: t.depart_at.slice(11, 16) || '00:00', kind: 'transport', icon: TRANSPORT_ICONS[t.type] || '➡️', title: t.name || `${t.from_name} → ${t.to_name}`, sub: [t.arrive_at && `arrives ${fmtDateTime(t.arrive_at, false)}`, transportSub(t)].filter(Boolean).join(' · '), onClick: () => edit('transport', t), cls: 'transport' })
     for (const l of ov.lodging) {
@@ -69,14 +85,15 @@ export function Itinerary() {
       <div className="segmented" role="group" aria-label="Itinerary view">
         {['Month', 'List'].map((label, i) => <button key={label} aria-pressed={month === (i === 0)} className={month === (i === 0) ? 'active' : ''} onClick={() => setMonth(i === 0)}>{label}</button>)}
       </div>
-      <span className="muted small">{days.length} days · {entries.length - ideas.length} scheduled · {ideas.length} ideas</span>
+      <span className="muted small">{days.length} days · {entries.length - ideas.length + livePlans(ov).length} scheduled · {ideas.length} ideas</span>
       <span className="spacer" />
       {canEdit && ov.integrations.ai.configured && <button type="button" className="btn sm" onClick={() => setPlan(true)}><Icon name="sparkles" size={14} />Plan my days</button>}
       {hasRecorded && <label className="row small muted" style={{ gap: 4 }}><input type="checkbox" checked={showRecorded} onChange={e => setShowRecorded(e.target.checked)} style={{ width: 'auto' }} /> show Dawarich</label>}
     </div>
+    {planning && <PlanEditor initial={planning} close={()=>planVisit(undefined)} saved={select}/>}
     <div className="itin-grid">
       {plan && <PlanModal onClose={() => setPlan(false)} />}
-      {month ? <MonthGrid {...{days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop}} /> :
+      {month ? <MonthGrid planVisit={planVisit} {...{days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop}} /> :
       <Card flush>
         <div className="pad">
           <span className="muted small">Drag entries between days to reschedule · tick when visited</span>
@@ -113,6 +130,7 @@ export function Itinerary() {
       <div>
         {month && <DayDetails key={selected} day={selected} rows={rowsFor(selected)} />}
 
+        <Planner day={selected} open={planVisit}/>
         <Card title={`Ideas · ${ideas.length}`} actions={canEdit && <button type="button" className="btn ghost sm" onClick={() => edit('place', null, {})}><Icon name="plus" size={14} />Add</button>}>
           {ideas.length === 0 ? <p className="muted small">Every entry has a day. Add more ideas from the Places tab or Discover on the map.</p> : (
             <div className="day-items" onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver('') } }} onDrop={e => { e.preventDefault(); drop('') }}>

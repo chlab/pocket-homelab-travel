@@ -1,0 +1,25 @@
+.act-card { display:flex; flex-direction:column }
+.act-open { flex:1; height:auto }
+.is-planned .act-cover { filter:saturate(.65) }
+.plan-links { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:0 14px 14px; font-size:12px }
+.plan-links a { color:var(--accent-ink); font-weight:600 }
+.plan-links .primary { margin-left:auto }
+.plan-form,.plan-drawer .card-body { display:grid; gap:12px }
+.plan-fields { min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:0; margin:0; border:none }
+.plan-fields select { color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:9px; font:inherit; padding:7px }
+.plan-fields select[multiple] { height:115px }
+.plan-day { margin-top:8px; border:1px solid var(--border); border-radius:10px; overflow:hidden }
+.plan-day summary { cursor:pointer; font-weight:550; padding:11px; background:var(--surface-2) }
+.plan-day .plan-fields { padding:12px }
+.plan-options { max-height:295px; overflow:auto }
+.plan-options .detail-line { justify-content:space-between; cursor:grab }
+.plan-warning { padding:12px; border-radius:9px; background:var(--warning-soft); color:var(--text) }
+.visit-bar { z-index:2; align-self:stretch; min-width:0; margin:1px 3px 3px; padding:4px 6px; display:flex; align-items:center; justify-content:space-between; border-radius:6px; border:1px solid transparent; border-left:3px solid var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); font-size:12px; font-weight:600; cursor:pointer; text-align:left; overflow-wrap:anywhere; line-height:1.32 }
+.visit-bar:hover { border-color:currentColor }
+.visit-bar[draggable=true] { cursor:grab }
+.visit-bar.tentative { border:1px dashed currentColor }
+.visit-bar.booked { background:var(--warning-soft); color:var(--text) }
+.visit-bar.completed { background:var(--success-soft); color:var(--green-ink) }
+.resize-grip { cursor:ew-resize; padding:3px; opacity:.65 }
+@container (max-width:600px) { .visit-bar { padding:3px; font-size:10px; margin:1px; border-left-width:2px } .visit-bar span:first-child { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden } .resize-grip { display:none } }
+@media(max-width:550px){ .plan-fields { grid-template-columns:minmax(0,1fr) } }

@@ -1,3 +1,5 @@
+import type { Plan } from '../../lib/types'
+import { livePlans, includesDay, moving, newPlan, sleeping } from './Planning'
 import { useState } from 'react'
 import { Card, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
@@ -8,6 +10,7 @@ import type { Row } from './Itinerary'
 import '../../styles/month.css'
 
 interface Props {
+  planVisit: (p:Plan)=>void
   days: string[]
   selected: string
   select: (date: string) => void
@@ -38,8 +41,10 @@ function time(row: Row) {
   return row.when.startsWith('99:') || row.kind.startsWith('lodging') ? '' : fmtClock(row.when)
 }
 
-export function MonthGrid({ days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop }: Props) {
+export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop }: Props) {
   const { ov, canEdit } = useTrip()
+  const plans=livePlans(ov)
+  const locations=sleeping(ov)
   const today = todayISO()
   const month = selected.slice(0, 7)
   const dates = days.filter(d => d.startsWith(month))
@@ -64,13 +69,23 @@ export function MonthGrid({ days, selected, select, rowsFor, dragId, setDragId, 
         const nights = week.filter(d => d && l.check_in && l.check_in.slice(0,10) <= d && d < l.check_out.slice(0,10))
         return nights.length ? [{ l, col: week.indexOf(nights[0]) + 1, nights }] : []
       })
-      const nightsAway = overnightBands(week, ov.overnights || {})
-      const itemRow = stays.length + (nightsAway.length ? 3 : 2)
+      const lanes:number[]=[]
+      const spans=plans.flatMap(p=>{
+        const part=week.filter(d=>d&&includesDay(p,d))
+        if(!part.length)return []
+        const col=week.indexOf(part[0])+1
+        let lane=lanes.findIndex(last=>last<col)
+        if(lane<0)lane=lanes.length
+        lanes[lane]=col+part.length-1
+        return [{p,col,lane,part}]
+      })
+      const nightsAway = overnightBands(week, locations)
+      const itemRow = stays.length + lanes.length + (nightsAway.length ? 3 : 2)
       return <div key={w} className="month-week">
         {week.map((d,i) => {
           if (!d) return <div key={i} className="month-blank" style={{ gridColumn: i+1, gridRow: '1 / span ' + itemRow }} />
-          const rows = rowsFor(d)
-          const night = ov.overnights?.[d]
+          const rows = rowsFor(d).filter(r=>r.kind!=="plan")
+          const night = locations[d]
           return <div key={d} className={'month-cell' + (over === d ? ' target' : '') + (selected === d ? ' selected' : '')}
             style={{ gridColumn: i+1, gridRow: '1 / span ' + itemRow }}
             onClick={() => {
@@ -79,9 +94,16 @@ export function MonthGrid({ days, selected, select, rowsFor, dragId, setDragId, 
                 requestAnimationFrame(() => document.querySelector('.day-detail')?.scrollIntoView({block:'nearest'}))
               }
             }}
-            onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver(d) } }}
+            onDragOver={e => { if (dragId != null || (canEdit && e.dataTransfer.types.some(t=>t.startsWith('application/x-')))) { e.preventDefault(); setOver(d) } }}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null) }}
-            onDrop={e => { e.preventDefault(); drop(d) }}>
+            onDrop={e => { e.preventDefault(); setOver(null)
+              const activity=ov.activities.find(a=>a.id===Number(e.dataTransfer.getData('application/x-activity')))
+              const move=Number(e.dataTransfer.getData('application/x-move'))
+              const resize=Number(e.dataTransfer.getData('application/x-resize'))
+              const visit=plans.find(p=>p.id===(move||resize))
+              if (canEdit && activity) planVisit(newPlan(activity,d))
+              else if (canEdit && visit) planVisit(move?moving(visit,d):{...visit,end_date:d})
+              else drop(d) }}>
             <button className="month-number" aria-label={[fmtDate(d),night,...rows.map(r=>r.title)].filter(Boolean).join(', ')}
               aria-pressed={selected === d} aria-current={d === today ? 'date' : undefined}>
               <span>{Number(d.slice(-2))}</span>
@@ -99,8 +121,21 @@ export function MonthGrid({ days, selected, select, rowsFor, dragId, setDragId, 
             </div>
           </div>
         })}
+        {spans.map(({p,col,lane,part})=>{
+          const activity=ov.activities.find(a=>a.id===p.activity_id)
+          const first=part[0]===p.start_date
+          const last=part.at(-1)===p.end_date
+          return <button key={'visit'+p.id} className={'visit-bar '+p.status}
+            style={{gridColumn:col+' / span '+part.length,gridRow:2+stays.length+(nightsAway.length?1:0)+lane}}
+            title={activity?.name+' · '+p.status} aria-label={activity?.name+' '+p.start_date+' – '+p.end_date}
+            draggable={canEdit} onDragStart={e=>e.dataTransfer.setData('application/x-move',String(p.id))}
+            onDragEnd={()=>setOver(null)} onClick={()=>{select(part[0]);planVisit(p)}}>
+              <span>{!first?'← ':p.start_time?p.start_time+' ':''}{p.status==='booked'?'✓ ':p.status==='tentative'?'? ':''}{activity?.name}{!last?' →':''}</span>
+              {canEdit && last && <span className="resize-grip" title="Drag to change end date" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('application/x-resize',String(p.id))}}>Ⅱ</span>}
+          </button>
+        })}
         {nightsAway.map(({location,col,length}) => <div key={col} className="month-stay override"
-          style={{gridColumn: col+' / span '+length, gridRow: itemRow-1}}>
+          style={{gridColumn: col+' / span '+length, gridRow: stays.length+2}}>
           <Icon name="moon" size={12}/><span>{location}</span>
         </div>)}
         {stays.map(({l,col,nights},i) => <div key={l.id} className="month-stay"
@@ -117,7 +152,7 @@ export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
   const { ov, trip, canEdit, edit, patch } = useTrip()
   const { toast } = useToast()
   const stays = ov.lodging.filter(l => l.check_in && l.check_in.slice(0,10) <= day && day < l.check_out.slice(0,10))
-  const current = ov.overnights?.[day] || ''
+  const current = sleeping(ov)[day] || ''
   const [draft,setDraft] = useState<string | null>(null)
   const [saving,setSaving] = useState(false)
   async function save(location: string) {
@@ -144,7 +179,7 @@ export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
         <div className="row wrap">
           <button className="btn sm primary" disabled={saving || !draft.trim()}>Save</button>
           <button type="button" className="btn sm" disabled={saving} onClick={()=>setDraft(null)}>Cancel</button>
-          {current && <button type="button" className="btn sm ghost" disabled={saving} onClick={()=>save('')}>Clear</button>}
+          {ov.overnights[day] && <button type="button" className="btn sm ghost" disabled={saving} onClick={()=>save('')}>Clear</button>}
         </div>
       </form>)}
     <h4>Day plan</h4>
