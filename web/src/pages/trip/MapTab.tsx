@@ -25,9 +25,9 @@ export function MapTab() {
   const markers = useMemo(() => {
     const out: Marker[] = []
     if (layers.places) {
-      const scheduled = ov.places.filter(p => p.lat != null && p.day_date).sort((a, b) => a.day_date.localeCompare(b.day_date) || a.sort_order - b.sort_order)
-      scheduled.filter(p => day === 'all' || p.day_date === day).forEach((p, i) => out.push({ id: `p${p.id}`, lat: p.lat!, lng: p.lng!, label: p.name, icon: PLACE_ICONS[p.category], kind: p.status, number: layers.numbers ? (day === 'all' ? i + 1 : i + 1) : undefined, popup: `<b>${esc(p.name)}</b><br>${cap(p.category)} · ${fmtDate(p.day_date, false)}${p.address ? '<br>' + esc(p.address) : ''}`, onClick: () => edit('place', p) }))
-      if (day === 'all') ov.places.filter(p => p.lat != null && !p.day_date).forEach(p => out.push({ id: `p${p.id}`, lat: p.lat!, lng: p.lng!, label: p.name, icon: PLACE_ICONS[p.category], kind: p.status === 'visited' ? 'visited' : 'idea', popup: `<b>${esc(p.name)}</b><br>${cap(p.category)} · idea`, onClick: () => edit('place', p) }))
+      const scheduled = [...ov.places,...ov.activity_entries].filter(p => p.lat != null && p.day_date).sort((a, b) => a.day_date.localeCompare(b.day_date) || a.sort_order - b.sort_order)
+      scheduled.filter(p => day === 'all' || p.day_date === day).forEach((p, i) => out.push({ id: `p${p.id}`, lat: p.lat!, lng: p.lng!, label: p.name, icon: PLACE_ICONS[p.category], kind: p.status, number: layers.numbers ? (day === 'all' ? i + 1 : i + 1) : undefined, popup: `<b>${esc(p.name)}</b><br>${cap(p.category)} · ${fmtDate(p.day_date, false)}${p.address ? '<br>' + esc(p.address) : ''}`, onClick: () => edit('place', p, { activityEntry: ov.activity_entries.some(e=>e.id===p.id) }) }))
+      if (day === 'all') [...ov.places,...ov.activity_entries].filter(p => p.lat != null && !p.day_date).forEach(p => out.push({ id: `p${p.id}`, lat: p.lat!, lng: p.lng!, label: p.name, icon: PLACE_ICONS[p.category], kind: p.status === 'visited' ? 'visited' : 'idea', popup: `<b>${esc(p.name)}</b><br>${cap(p.category)} · idea`, onClick: () => edit('place', p, { activityEntry: ov.activity_entries.some(e=>e.id===p.id) }) }))
     }
     if (layers.lodging) ov.lodging.filter(l => l.lat != null).forEach(l => out.push({ id: `l${l.id}`, lat: l.lat!, lng: l.lng!, label: l.name, icon: LODGING_ICONS[l.type] || '🛏', kind: 'lodging', popup: `<b>${esc(l.name)}</b><br>${fmtDate(l.check_in, false)} – ${fmtDate(l.check_out, false)}`, onClick: () => edit('lodging', l) }))
     if (layers.visits) for (const d of timeline) for (const e of d.entries) if (day === 'all' || d.date === day) if (e.type === 'visit' && e.latitude != null && e.longitude != null) out.push({ id: `v${e.visit_id}`, lat: e.latitude, lng: e.longitude, label: e.name || 'stop', icon: '📌', kind: 'visit', popup: `<b>${esc(e.name || 'Stop')}</b><br>${fmtDate(d.date, false)} · ${Math.round(e.duration / 60)} min` })
@@ -43,7 +43,7 @@ export function MapTab() {
       for (const seg of rd.segments) out.push({ points: seg, color: DAY_COLORS[i % DAY_COLORS.length], weight: day === 'all' ? 3 : 4, opacity: day === 'all' ? .7 : .9, tooltip: `Day ${i + 1} · ${fmtDate(rd.date, false)} · ${fmtKm(rd.km, unit)}` })
     }
     if (layers.places && layers.numbers) {
-      const scheduled = ov.places.filter(p => p.lat != null && p.day_date && (day === 'all' || p.day_date === day)).sort((a, b) => a.day_date.localeCompare(b.day_date) || a.sort_order - b.sort_order)
+      const scheduled = [...ov.places,...ov.activity_entries].filter(p => p.lat != null && p.day_date && (day === 'all' || p.day_date === day)).sort((a, b) => a.day_date.localeCompare(b.day_date) || a.sort_order - b.sort_order)
       if (scheduled.length > 1) out.push({ points: scheduled.map(p => [p.lat!, p.lng!] as [number, number]), color: '#64748b', dashed: true, weight: 2 })
     }
     if (day === 'all') for (const t of ov.transport) if (t.from_lat != null && t.to_lat != null) out.push({ points: [[t.from_lat, t.from_lng!], [t.to_lat, t.to_lng!]], color: '#7c3aed', dashed: true, weight: 2, noFit: true })

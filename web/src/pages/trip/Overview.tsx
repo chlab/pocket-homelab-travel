@@ -31,7 +31,7 @@ export function OverviewTab() {
   // Next up: the next scheduled thing from now.
   const nowStamp = `${today}T${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
   const upcoming: { when: string; label: string; sub: string; icon: string; onClick: () => void }[] = []
-  for (const p of ov.places) if (p.day_date && p.status !== 'visited' && p.status !== 'skipped') upcoming.push({ when: p.day_date + 'T' + (p.start_time || '23:59'), label: p.name, sub: `${fmtDate(p.day_date, false)}${p.start_time ? ' · ' + fmtClock(p.start_time) : ''}`, icon: PLACE_ICONS[p.category] || '📍', onClick: () => edit('place', p) })
+  for (const p of [...ov.places,...ov.activity_entries]) if (p.day_date && p.status !== 'visited' && p.status !== 'skipped') upcoming.push({ when: p.day_date + 'T' + (p.start_time || '23:59'), label: p.name, sub: `${fmtDate(p.day_date, false)}${p.start_time ? ' · ' + fmtClock(p.start_time) : ''}`, icon: PLACE_ICONS[p.category] || '📍', onClick: () => edit('place', p, { activityEntry: ov.activity_entries.some(e=>e.id===p.id) }) })
   for (const t of ov.transport) if (t.depart_at) upcoming.push({ when: t.depart_at, label: t.name || `${t.from_name} → ${t.to_name}`, sub: fmtDateTime(t.depart_at, false), icon: TRANSPORT_ICONS[t.type] || '➡️', onClick: () => edit('transport', t) })
   for (const l of ov.lodging) if (l.check_in) upcoming.push({ when: l.check_in.slice(0, 10) + 'T15:00', label: `Check in · ${l.name}`, sub: fmtDate(l.check_in, false), icon: LODGING_ICONS[l.type] || '🛏', onClick: () => edit('lodging', l) })
   const next = upcoming.filter(u => u.when >= nowStamp).sort((a, b) => a.when.localeCompare(b.when)).slice(0, 4)

@@ -15,7 +15,7 @@ import { MonthGrid, DayDetails } from './MonthGrid'
 export type Row = { key: string; when: string; kind: 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
 
 export function Itinerary() {
-  const { ov, trip, weather, timeline, route, canEdit, edit, patch } = useTrip()
+  const { ov, trip, weather, timeline, route, canEdit, edit, reload } = useTrip()
   const { settings } = useApp()
   const { toast } = useToast()
   const [dragId, setDragId] = useState<number | null>(null)
@@ -29,10 +29,11 @@ export function Itinerary() {
   const days = dateRange(trip.start_date, trip.end_date)
   if (days.length === 0) return <Empty title="Set the trip dates first">The itinerary is one column per day; places, stays and transport fall into place by date.</Empty>
   const selected = days.includes(selection) ? selection : days[0]
-  const ideas = ov.places.filter(p => !p.day_date)
+  const entries = [...ov.places, ...ov.activity_entries]
+  const ideas = entries.filter(p => !p.day_date)
   const rowsFor = (d: string): Row[] => {
     const rows: Row[] = []
-    for (const p of ov.places) if (p.day_date === d) rows.push({ key: `p${p.id}`, when: p.start_time || '99:' + String(p.sort_order).padStart(3, '0'), kind: 'place', icon: PLACE_ICONS[p.category] || '📍', title: p.name, sub: [p.duration_min ? fmtDuration(p.duration_min) : '', placeSub(p)].filter(Boolean).join(' · '), place: p, onClick: () => edit('place', p) })
+    for (const p of entries) if (p.day_date === d) rows.push({ key: `p${p.id}`, when: p.start_time || '99:' + String(p.sort_order).padStart(3, '0'), kind: 'place', icon: PLACE_ICONS[p.category] || '📍', title: p.name, sub: [p.duration_min ? fmtDuration(p.duration_min) : '', placeSub(p)].filter(Boolean).join(' · '), place: p, onClick: () => edit('place', p, { activityEntry: ov.activity_entries.some(e => e.id === p.id) }) })
     for (const t of ov.transport) if (t.depart_at.slice(0, 10) === d) rows.push({ key: `t${t.id}`, when: t.depart_at.slice(11, 16) || '00:00', kind: 'transport', icon: TRANSPORT_ICONS[t.type] || '➡️', title: t.name || `${t.from_name} → ${t.to_name}`, sub: [t.arrive_at && `arrives ${fmtDateTime(t.arrive_at, false)}`, transportSub(t)].filter(Boolean).join(' · '), onClick: () => edit('transport', t), cls: 'transport' })
     for (const l of ov.lodging) {
       if (l.check_in.slice(0, 10) === d) rows.push({ key: `li${l.id}`, when: '15:00', kind: 'lodging-in', icon: LODGING_ICONS[l.type] || '🛏', title: `Check in · ${l.name}`, sub: lodgingSub(l), onClick: () => edit('lodging', l), cls: 'lodging' })
@@ -51,15 +52,15 @@ export function Itinerary() {
   }
   const drop = async (day: string, beforeKey?: string) => {
     if (dragId == null) return
-    const current = ov.places.filter(p => p.day_date === day && p.id !== dragId).sort((a, b) => a.sort_order - b.sort_order).map(p => p.id)
+    const current = entries.filter(p => p.day_date === day && p.id !== dragId).sort((a, b) => a.sort_order - b.sort_order).map(p => p.id)
     const idx = beforeKey ? current.indexOf(Number(beforeKey.slice(1))) : -1
     if (idx >= 0) current.splice(idx, 0, dragId); else current.push(dragId)
     setDragId(null); setOver(null)
-    try { patch({ places: await api.put<Place[]>(`${V1}/trips/${trip.id}/places/reorder`, { day, ids: current }) }) } catch (e) { toast((e as Error).message, 'err') }
+    try { await api.put<Place[]>(`${V1}/trips/${trip.id}/places/reorder`, { day, ids: current }); await reload() } catch (e) { toast((e as Error).message, 'err') }
   }
   const toggleVisited = async (p: Place) => {
     const status = p.status === 'visited' ? 'planned' : 'visited'
-    try { const np = await api.put<Place>(`${V1}/trips/${trip.id}/places/${p.id}`, { status }); patch({ places: ov.places.map(x => x.id === p.id ? np : x) }) } catch (e) { toast((e as Error).message, 'err') }
+    try { await api.put<Place>(`${V1}/trips/${trip.id}/places/${p.id}`, { status }); await reload() } catch (e) { toast((e as Error).message, 'err') }
   }
   const hasRecorded = timeline.length > 0
   return (
@@ -68,7 +69,7 @@ export function Itinerary() {
       <div className="segmented" role="group" aria-label="Itinerary view">
         {['Month', 'List'].map((label, i) => <button key={label} aria-pressed={month === (i === 0)} className={month === (i === 0) ? 'active' : ''} onClick={() => setMonth(i === 0)}>{label}</button>)}
       </div>
-      <span className="muted small">{days.length} days · {ov.places.length - ideas.length} scheduled · {ideas.length} ideas</span>
+      <span className="muted small">{days.length} days · {entries.length - ideas.length} scheduled · {ideas.length} ideas</span>
       <span className="spacer" />
       {canEdit && ov.integrations.ai.configured && <button type="button" className="btn sm" onClick={() => setPlan(true)}><Icon name="sparkles" size={14} />Plan my days</button>}
       {hasRecorded && <label className="row small muted" style={{ gap: 4 }}><input type="checkbox" checked={showRecorded} onChange={e => setShowRecorded(e.target.checked)} style={{ width: 'auto' }} /> show Dawarich</label>}
@@ -78,7 +79,7 @@ export function Itinerary() {
       {month ? <MonthGrid {...{days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop}} /> :
       <Card flush>
         <div className="pad">
-          <span className="muted small">Drag places between days to reschedule · tick when visited</span>
+          <span className="muted small">Drag entries between days to reschedule · tick when visited</span>
           {days.map((d, i) => {
             const rows = rowsFor(d)
             const wx = weather.find(w => w.date === d)
@@ -113,9 +114,9 @@ export function Itinerary() {
         {month && <DayDetails key={selected} day={selected} rows={rowsFor(selected)} />}
 
         <Card title={`Ideas · ${ideas.length}`} actions={canEdit && <button type="button" className="btn ghost sm" onClick={() => edit('place', null, {})}><Icon name="plus" size={14} />Add</button>}>
-          {ideas.length === 0 ? <p className="muted small">Every place has a day. Add more ideas from the Places tab or Discover on the map.</p> : (
+          {ideas.length === 0 ? <p className="muted small">Every entry has a day. Add more ideas from the Places tab or Discover on the map.</p> : (
             <div className="day-items" onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver('') } }} onDrop={e => { e.preventDefault(); drop('') }}>
-              {ideas.map(p => <div key={p.id} className={`item ${dragId === p.id ? 'dragging' : ''}`} draggable={canEdit} onDragStart={e => { e.dataTransfer.setData('text/plain', p.name); setDragId(p.id) }} onDragEnd={() => { setDragId(null); setOver(null) }} onClick={() => edit('place', p)}><span className="ico">{PLACE_ICONS[p.category] || '📍'}</span><span className="txt"><span className="title">{p.name}</span><span className="sub">{placeSub(p) || p.category}</span></span>{canEdit && <span className="drag-handle"><Icon name="grip" size={16} strokeWidth={2.8} /></span>}</div>)}
+              {ideas.map(p => <div key={p.id} className={`item ${dragId === p.id ? 'dragging' : ''}`} draggable={canEdit} onDragStart={e => { e.dataTransfer.setData('text/plain', p.name); setDragId(p.id) }} onDragEnd={() => { setDragId(null); setOver(null) }} onClick={() => edit('place', p, { activityEntry: ov.activity_entries.some(e => e.id === p.id) })}><span className="ico">{PLACE_ICONS[p.category] || '📍'}</span><span className="txt"><span className="title">{p.name}</span><span className="sub">{placeSub(p) || p.category}</span></span>{canEdit && <span className="drag-handle"><Icon name="grip" size={16} strokeWidth={2.8} /></span>}</div>)}
             </div>
           )}
           <p className="muted small mt-sm">Drag an idea onto a day to schedule it; drop a scheduled place here to unschedule.</p>

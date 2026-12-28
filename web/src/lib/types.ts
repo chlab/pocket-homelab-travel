@@ -50,6 +50,8 @@ export interface Budget {
   top: Expense[]; firefly_count: number; days: number; days_elapsed: number; sources: Record<string, number>
 }
 export interface Overview {
+  activity_entries: Place[]
+  entry_activities: Record<number, number>
   activities: TripActivity[]
   activity_categories: string[]
   overnights: Record<string, string>
@@ -156,6 +158,7 @@ export interface TripActivity {
   last_verified: string
   notes: string
   place_ids: number[]
+  related_ids: number[]
   cover_version: number
   credit: string
 }

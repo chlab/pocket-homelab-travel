@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, V1 } from '../../lib/api'
-import { cap } from '../../lib/format'
+import { cap, fmtDate } from '../../lib/format'
 import type { TripActivity as Activity } from '../../lib/types'
 import { Confirm, Field, Modal, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
@@ -13,7 +13,7 @@ const levels = ['easy', 'moderate', 'hard', 'expert']
 const blank: Activity = {
   id: 0, name: '', description: '', category: 'hiking', region: '', min_days: 0, max_days: 0,
   best_months: [], favourite: false, booking: '', difficulty: '', links: [], last_verified: '',
-  notes: '', place_ids: [], cover_version: 0, credit: '',
+  notes: '', place_ids: [], related_ids: [], cover_version: 0, credit: '',
 }
 
 function duration(a: Activity) {
@@ -48,7 +48,7 @@ function Cover({ a }: { a: Activity }) {
 }
 
 export function Activities() {
-  const { ov, trip, patch, canEdit, edit } = useTrip()
+  const { ov, trip, patch, canEdit, edit, reload } = useTrip()
   const { toast } = useToast()
   const [filters, setFilters] = useState<Record<string,string>>({})
   const [active, setActive] = useState<number>()
@@ -58,6 +58,14 @@ export function Activities() {
   const base = `${V1}/trips/${trip.id}/activities`
   const all = ov.activities || []
   const selected = all.find(a => a.id === active)
+  const entries = [...ov.activity_entries,...ov.places].filter(e=>ov.entry_activities[e.id])
+    .sort((x,y)=>x.day_date.localeCompare(y.day_date) || x.sort_order-y.sort_order)
+  const stages = (a: Activity) => entries.filter(e=>ov.entry_activities[e.id]===a.id)
+  const planned = (a: Activity) => {
+    const dates = [...new Set(stages(a).map(e=>e.day_date).filter(Boolean))]
+    if (!dates.length) return ''
+    return 'Planned · '+fmtDate(dates[0])+(dates.length>1?' · '+dates.length+' days':'')
+  }
   const categories = ov.activity_categories
   const regions = [...new Set(all.map(a => a.region).filter(Boolean))].sort()
   const places = (a: Activity) => ov.places.filter(p => a.place_ids.includes(p.id))
@@ -66,7 +74,7 @@ export function Activities() {
   const filter = (k:string, label:string, options:string[]) =>
     <Choice label={label} options={options} value={f[k] || ''} change={v => set(k,v)} />
   const visible = all.filter(a =>
-    (!f.q || [a.name,a.region,a.description,a.notes,...places(a).map(p=>p.name)].join(' ').toLowerCase().includes(f.q.trim().toLowerCase())) &&
+    (!f.q || [a.name,a.region,a.description,a.notes,...stages(a).map(e=>[e.name,e.description,e.notes].join(" ")),...places(a).map(p=>p.name)].join(' ').toLowerCase().includes(f.q.trim().toLowerCase())) &&
     (!f.category || a.category === f.category) && (!f.region || a.region === f.region) &&
     (!f.month || a.best_months.includes(months.indexOf(f.month)+1)) &&
     (!f.duration || (f.duration === 'Day trip' ? a.min_days > 0 && a.min_days <= 1 :
@@ -89,7 +97,7 @@ export function Activities() {
     setBusy(true)
     try {
       await api.del(base+'/'+active)
-      patch({ activities: all.filter(a => a.id !== active) })
+      await reload()
       setActive(undefined)
     } catch (e) { toast((e as Error).message,'err') }
     finally { setBusy(false); setConfirm(false) }
@@ -119,6 +127,7 @@ export function Activities() {
           <span className="act-body">
             <small>{a.region || 'Region open'}</small>
             <strong>{a.name}</strong>
+            {planned(a) && <small className="badge">{planned(a)}</small>}
             <span>{[duration(a),cap(a.difficulty)].filter(Boolean).join(' · ')}</span>
             <small>{[a.best_months.map(m=>months[m-1]).join(' '),a.booking==='required' && 'Booking required'].filter(Boolean).join(' · ')}</small>
           </span>
@@ -140,12 +149,23 @@ export function Activities() {
             <dt>Reservations</dt><dd>{cap(selected.booking) || 'Check before going'}</dd>
           </dl>
           {selected.notes && <div><b>Notes</b><p>{selected.notes}</p></div>}
+          {stages(selected).length > 0 && <div><b>Itinerary</b>
+            {stages(selected).map(e=><div key={e.id}>
+              <button className="btn" onClick={()=>{setActive(undefined); edit('place',e,{activityEntry:ov.activity_entries.some(p=>p.id===e.id)})}}>
+                {e.day_date ? fmtDate(e.day_date) : 'Unscheduled'} · {e.name}
+              </button>
+              {e.description && e.description!==selected.description && <p>{e.description}</p>}
+            </div>)}
+          </div>}
+          {!!selected.related_ids.length && <div><b>Related activities</b>
+            {all.filter(a=>selected.related_ids.includes(a.id)).map(a=><button className="btn" key={a.id} onClick={()=>setActive(a.id)}>{a.name}</button>)}
+          </div>}
           {!!selected.place_ids.length && <div><b>Linked places</b>{places(selected).map(p=><button key={p.id} className="btn" onClick={()=>{setActive(undefined);edit('place',p)}}>{p.name}</button>)}</div>}
           {selected.links.map((link,i)=><a key={i} href={link} target="_blank" rel="noreferrer">{link} ↗</a>)}
           {selected.last_verified && <small>Last verified {selected.last_verified}</small>}
         </div>
       </Modal>}
-    {confirm && <Confirm title="Delete activity?" message="Linked places will stay in your trip." onConfirm={remove} onCancel={()=>setConfirm(false)}/>}
+    {confirm && <Confirm title="Delete activity?" message="Existing itinerary entries will remain as independent places." onConfirm={remove} onCancel={()=>setConfirm(false)}/>}
   </>
 }
 function Editor({initial,busy,cancel,save}: {

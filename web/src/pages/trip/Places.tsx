@@ -79,6 +79,7 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
   const [busy, setBusy] = useState(false)
   const [del, setDel] = useState(false)
   const [tab, setTab] = useState<'main' | 'more'>('main')
+  const stage = !!defaults.activityEntry
   const [wikiBusy, setWikiBusy] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
   const [catTouched, setCatTouched] = useState(!!item)
@@ -92,7 +93,7 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
     try {
       const body = { ...f, price: f.price || 0, duration_min: f.duration_min || 0 }
       if (item) await api.put(`${base}/${item.id}`, body); else await api.post(base, body)
-      toast(item ? 'Place saved' : 'Place added'); onSaved()
+      toast(stage ? 'Entry saved' : item ? 'Place saved' : 'Place added'); onSaved()
     } catch (e) { toast((e as Error).message, 'err') } finally { setBusy(false) }
   }
   const remove = async () => { try { await api.del(`${base}/${item!.id}`); toast('Place removed'); onSaved() } catch (e) { toast((e as Error).message, 'err') } }
@@ -115,7 +116,7 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
   const days = dateRange(trip.start_date, trip.end_date)
   const marker = f.lat != null && f.lng != null ? [{ id: 'p', lat: f.lat, lng: f.lng!, label: f.name || '', icon: PLACE_ICONS[f.category || 'sight'] }] : []
   return (
-    <Modal title={item ? 'Edit place' : 'Add a place'} onClose={onClose} size="lg">
+    <Modal title={stage ? 'Edit itinerary entry' : item ? 'Edit place' : 'Add a place'} onClose={onClose} size="lg">
       <form onSubmit={save} className="grid" style={{ gap: 14 }}>
         <div className="tabs sub"><button type="button" className={tab === 'main' ? 'active' : ''} onClick={() => setTab('main')}>Details</button><button type="button" className={tab === 'more' ? 'active' : ''} onClick={() => setTab('more')}>Location, notes & photo</button></div>
         {tab === 'main' && <>
@@ -164,7 +165,7 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
           <button className="btn primary" disabled={busy}>{item ? 'Save' : 'Add place'}</button>
         </div>
       </form>
-      {del && <Confirm title={`Remove ${item?.name}?`} message="The place and its photo are deleted from this trip." onCancel={() => setDel(false)} onConfirm={remove} />}
+      {del && <Confirm title={`Remove ${item?.name}?`} message={stage ? "Remove this entry and its photos? The library activity will stay." : "The place and its photo are deleted from this trip."} onCancel={() => setDel(false)} onConfirm={remove} />}
     </Modal>
   )
 }

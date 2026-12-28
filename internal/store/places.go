@@ -15,7 +15,20 @@ func scanPlace(row interface{ Scan(...any) error }) (*Place, error) {
 
 // ListPlaces returns a trip's places, scheduled ones first in day/time order.
 func (s *Store) ListPlaces(ctx context.Context, tripID int64) ([]Place, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+placeCols+` FROM places WHERE trip_id = ? ORDER BY CASE WHEN day_date = '' THEN 1 ELSE 0 END, day_date, sort_order, start_time, id`, tripID)
+	return s.listEntries(ctx, tripID, false)
+}
+
+// ActivityEntries contains the non-geographic part of the itinerary.
+func (s *Store) ActivityEntries(ctx context.Context, tripID int64) ([]Place, error) {
+	return s.listEntries(ctx, tripID, true)
+}
+
+func (s *Store) listEntries(ctx context.Context, tripID int64, activityOnly bool) ([]Place, error) {
+	filter := "id NOT IN (SELECT entry_id FROM activity_only)"
+	if activityOnly {
+		filter = "id IN (SELECT entry_id FROM activity_only)"
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+placeCols+` FROM places WHERE trip_id = ? AND `+filter+` ORDER BY CASE WHEN day_date = '' THEN 1 ELSE 0 END, day_date, sort_order, start_time, id`, tripID)
 	if err != nil {
 		return nil, err
 	}

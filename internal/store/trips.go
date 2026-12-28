@@ -245,8 +245,8 @@ func (s *Store) TouchTrip(ctx context.Context, id int64) {
 func (s *Store) TripCounts(ctx context.Context, id int64) (*TripCounts, error) {
 	var c TripCounts
 	row := s.DB.QueryRowContext(ctx, `SELECT
-		(SELECT COUNT(1) FROM places WHERE trip_id = ?),
-		(SELECT COUNT(1) FROM places WHERE trip_id = ? AND status = 'visited'),
+		(SELECT COUNT(1) FROM places WHERE id NOT IN (SELECT entry_id FROM activity_only) AND trip_id = ?),
+		(SELECT COUNT(1) FROM places WHERE id NOT IN (SELECT entry_id FROM activity_only) AND trip_id = ? AND status = 'visited'),
 		(SELECT COUNT(1) FROM lodging WHERE trip_id = ?),
 		(SELECT COUNT(1) FROM transport WHERE trip_id = ?),
 		(SELECT COUNT(1) FROM documents WHERE trip_id = ?),
@@ -355,7 +355,7 @@ func (s *Store) HomeStats(ctx context.Context, userID int64) (*HomeStats, error)
 	if next != nil {
 		st.NextTripID = next.ID
 	}
-	_ = s.DB.QueryRowContext(ctx, `SELECT COUNT(1), COALESCE(SUM(p.status = 'visited'), 0) FROM places p JOIN trips t ON t.id = p.trip_id WHERE t.archived = 0 AND (t.owner_id = ? OR t.id IN (SELECT trip_id FROM trip_members WHERE user_id = ?))`, userID, userID).Scan(&st.Places, &st.Visited)
+	_ = s.DB.QueryRowContext(ctx, `SELECT COUNT(1), COALESCE(SUM(p.status = 'visited'), 0) FROM places p JOIN trips t ON t.id = p.trip_id WHERE p.id NOT IN (SELECT entry_id FROM activity_only) AND t.archived = 0 AND (t.owner_id = ? OR t.id IN (SELECT trip_id FROM trip_members WHERE user_id = ?))`, userID, userID).Scan(&st.Places, &st.Visited)
 	return st, nil
 }
 

@@ -126,3 +126,9 @@ Only name and category are required. The overview lists valid categories in `act
 Durations use days, including fractions. A missing maximum defaults to the minimum. Zero for both means unspecified. Months are unique integers from 1 to 12. Difficulty accepts easy, moderate, hard or expert. Booking accepts none, recommended or required. Empty strings mean unknown. Links use HTTP(S) and dates use YYYY-MM-DD.
 
 For a local cover, include `cover` as a base64 string (JPEG, PNG or WebP, up to 5 MiB decoded) and `credit` for attribution and licence. Omit `cover` on PUT to retain the image, or send an empty string to remove it. Read responses include `cover_version` instead of the bytes. Zero means no cover.
+
+## Converted itinerary entries
+
+The trip overview returns geographic visits in `places` and converted non-geographic rows in `activity_entries`. Combine the two for calendar views. Both use the same entry IDs, fields, photo ownership and existing day, status and reordering endpoints. The `entry_activities` object maps entry IDs to library IDs. A location may have an associated activity while remaining in Places.
+
+Activities expose read-only `related_ids` for former links to other converted activities. Editing library details leaves dated stage descriptions intact. Deleting an activity releases its entries as standalone visits, preserving their dates and photos.
