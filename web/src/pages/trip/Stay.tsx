@@ -3,7 +3,7 @@ import { api, uploadForm, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
 import type { GeoResult, Lodging, Transport, Trip } from '../../lib/types'
 import { LODGING_ICONS, TRANSPORT_ICONS } from '../../lib/types'
-import { appleMaps, cap, daysBetween, fmtDate, fmtDateTime, fmtKm, gmaps, todayISO } from '../../lib/format'
+import { addDays, appleMaps, cap, daysBetween, fmtDate, fmtDateTime, fmtKm, gmaps, todayISO } from '../../lib/format'
 import { Card, Confirm, Empty, Field, Modal, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { Select } from '../../components/Select'
@@ -63,7 +63,11 @@ export function Stay() {
 export function LodgingModal({ trip, item, defaults = {}, onClose, onSaved }: { trip: Trip; item: Lodging | null; defaults?: Record<string, unknown>; onClose: () => void; onSaved: () => void }) {
   const { meta } = useApp()
   const { toast } = useToast()
-  const [f, setF] = useState<Partial<Lodging>>(item ? { ...item, check_in: item.check_in.slice(0, 10), check_out: item.check_out.slice(0, 10) } : { name: '', type: 'hotel', address: '', check_in: trip.start_date, check_out: trip.end_date, reservation_number: '', link: '', phone: '', price: 0, currency: trip.currency, paid: false, notes: '', lat: null, lng: null, rating: null, ...defaults })
+  const [draft, setF] = useState<Partial<Lodging>>(item ? { ...item, check_in: item.check_in.slice(0, 10), check_out: item.check_out.slice(0, 10) } : { name: '', type: 'hotel', address: '', check_in: trip.start_date, reservation_number: '', link: '', phone: '', price: 0, currency: trip.currency, paid: false, notes: '', lat: null, lng: null, rating: null, ...defaults })
+  // Derive the first night until the user supplies a checkout date.
+  const f = !item && draft.check_out === undefined && draft.check_in
+    ? { ...draft, check_out: addDays(draft.check_in, 1) }
+    : draft
   const [busy, setBusy] = useState(false)
   const [del, setDel] = useState(false)
   const set = <K extends keyof Lodging>(k: K, v: Lodging[K]) => setF(x => ({ ...x, [k]: v }))
