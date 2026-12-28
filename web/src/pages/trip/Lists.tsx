@@ -93,7 +93,7 @@ function NewListModal({ tripId, onClose, onSaved }: { tripId: number; onClose: (
   return (
     <Modal title="New checklist" onClose={onClose}>
       <form onSubmit={save} className="grid" style={{ gap: 14 }}>
-        <Field label="Name"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} required autoFocus /></Field>
+        <Field label="List name"><input autoComplete="off" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} required autoFocus /></Field>
         <Field group label="Kind"><Segmented value={f.kind} onChange={v => setF({ ...f, kind: v })} options={[{ value: 'packing', label: 'Packing' }, { value: 'todo', label: 'To-do' }, { value: 'shopping', label: 'Shopping' }, { value: 'custom', label: 'Other' }]} size="sm" /></Field>
         {settings?.ai_configured && <label className="row"><input type="checkbox" checked={f.ai} onChange={e => setF({ ...f, ai: e.target.checked })} style={{ width: 'auto' }} /> <Icon name="sparkles" size={14} />Generate it for this trip (destination, dates, weather, activities)</label>}
         {f.ai && <Field label="Who is going, anything special?"><input value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} placeholder="two adults and a toddler, we'll hike one day, no checked luggage" /></Field>}

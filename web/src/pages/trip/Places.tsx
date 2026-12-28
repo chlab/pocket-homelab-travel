@@ -123,7 +123,7 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
         <div className="tabs sub"><button type="button" className={tab === 'main' ? 'active' : ''} onClick={() => setTab('main')}>Details</button><button type="button" className={tab === 'more' ? 'active' : ''} onClick={() => setTab('more')}>Location, notes & photo</button></div>
         {tab === 'main' && <>
           <div className="two-col tight">
-            <Field label="Name"><input value={f.name || ''} onChange={e => set('name', e.target.value)} required autoFocus={!item} maxLength={120} /></Field>
+            <Field label="Place name"><input autoComplete="off" value={f.name || ''} onChange={e => set('name', e.target.value)} required autoFocus={!item} maxLength={120} /></Field>
             <Field label="Category"><Select value={f.category || 'sight'} onChange={v => { setCatTouched(true); set('category', v) }} options={(meta?.place_categories || []).map(c => ({ value: c, label: `${PLACE_ICONS[c] || ''} ${cap(c)}` }))} /></Field>
           </div>
           <Field label="Where is it" help="Search OpenStreetMap, paste a Google/Apple Maps link, or type coordinates — or click the map to drop the pin. The category is guessed from what the place is.">

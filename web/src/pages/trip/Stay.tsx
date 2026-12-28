@@ -80,7 +80,7 @@ export function LodgingModal({ trip, item, defaults = {}, onClose, onSaved }: { 
     <Modal title={item ? 'Edit stay' : 'Add a stay'} onClose={onClose} size="lg">
       <form onSubmit={save} className="grid" style={{ gap: 14 }}>
         <div className="two-col tight">
-          <Field label="Name"><input value={f.name || ''} onChange={e => set('name', e.target.value)} required autoFocus={!item} /></Field>
+          <Field label="Lodging name"><input autoComplete="off" value={f.name || ''} onChange={e => set('name', e.target.value)} required autoFocus={!item} /></Field>
           <Field label="Type"><Select value={f.type || 'hotel'} onChange={v => set('type', v)} options={(meta?.lodging_types || []).map(t => ({ value: t, label: `${LODGING_ICONS[t] || ''} ${cap(t)}` }))} /></Field>
         </div>
         <Field label="Find the address"><GeoSearch onPick={pick} placeholder="Search hotel or address…" /></Field>
@@ -129,7 +129,7 @@ export function TransportModal({ trip, item, defaults = {}, onClose, onSaved }: 
       <form onSubmit={save} className="grid" style={{ gap: 14 }}>
         <div className="two-col tight">
           <Field label="Type"><Select value={f.type || 'flight'} onChange={v => set('type', v)} options={(meta?.transport_types || []).map(t => ({ value: t, label: `${TRANSPORT_ICONS[t] || ''} ${cap(t)}` }))} /></Field>
-          <Field label="Name" help="Optional — defaults to from → to."><input value={f.name || ''} onChange={e => set('name', e.target.value)} placeholder="Flight to Lisbon" autoFocus={!item} /></Field>
+          <Field label="Transport name" help="Optional — defaults to from → to."><input autoComplete="off" value={f.name || ''} onChange={e => set('name', e.target.value)} placeholder="Flight to Lisbon" autoFocus={!item} /></Field>
         </div>
         <div className="two-col tight">
           <Field label="From"><GeoSearch initial={f.from_name} onPick={r => setF(x => ({ ...x, from_name: r.name, from_lat: r.lat, from_lng: r.lng }))} placeholder="Airport, station, city…" /></Field>

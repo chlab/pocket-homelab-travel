@@ -205,7 +205,7 @@ function Editor({initial,busy,cancel,save}: {
       e.preventDefault()
       save({...a, max_days:a.max_days || a.min_days, links:links.split('\n').map(x=>x.trim()).filter(Boolean)},cover)
     }}>
-      <Field label="Activity name"><input required maxLength={160} value={a.name} onChange={e=>update({name:e.target.value})}/></Field>
+      <Field label="Activity name"><input autoComplete="off" required maxLength={160} value={a.name} onChange={e=>update({name:e.target.value})}/></Field>
       <Field label="Category"><Choice required label="Category" options={ov.activity_categories} value={a.category} change={category=>update({category})}/></Field>
       <IconPicker activity={a} change={icon => update({icon})}/>
       <Field label="Region"><input list="activity-regions" value={a.region} onChange={e=>update({region:e.target.value})}/></Field>

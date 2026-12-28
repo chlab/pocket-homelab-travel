@@ -82,7 +82,7 @@ export function Reservations() {
     </>}>
       <form id="booking-form" onSubmit={e=>{e.preventDefault();save()}}>
         <fieldset disabled={!canEdit||deleting||busy} className="plan-fields">
-          <Field label="Name"><input required value={r.title} onChange={e=>update({title:e.target.value})}/></Field>
+          <Field label="Reservation name"><input autoComplete="off" required value={r.title} onChange={e=>update({title:e.target.value})}/></Field>
           <Field label="Status"><select value={r.status} onChange={e=>update({status:e.target.value})}>{statuses.map(s=><option key={s} value={s}>{cap(s)}</option>)}</select></Field>
           <Field label="Activity" help="To list an outing here, set Reservations to Recommended or Required in Activities."><select value={r.activity_id} onChange={e=>update({activity_id:Number(e.target.value)})}><option value={0}>Independent</option>{bookable.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
           <Field label="Target date"><input type="date" value={r.target} onChange={e=>update({target:e.target.value})}/></Field>

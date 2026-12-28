@@ -63,7 +63,7 @@ export function Alternatives({day,jump}:{day:string;jump:(day:string)=>void}) {
     </>}>
       <p>Choose the dates to replace. Main visits touching this period stay in the main itinerary. Actual reservations, transport and held accommodation remain visible in both.</p>
       <form id="alternative" className="plan-fields" onSubmit={e=>{e.preventDefault();save()}}>
-        <Field label="Name" className="act-wide"><input required value={draft.name} onChange={e=>set({...draft,name:e.target.value})}/></Field>
+        <Field label="Alternative name" className="act-wide"><input autoComplete="off" required value={draft.name} onChange={e=>set({...draft,name:e.target.value})}/></Field>
         <Field label="From"><input required type="date" min={trip.start_date} max={trip.end_date} value={draft.start_date} onChange={e=>set({...draft,start_date:e.target.value})}/></Field>
         <Field label="Through"><input required type="date" min={draft.start_date} max={trip.end_date} value={draft.end_date} onChange={e=>set({...draft,end_date:e.target.value})}/></Field>
         <Field label="Notes" className="act-wide"><textarea value={draft.notes} onChange={e=>set({...draft,notes:e.target.value})}/></Field>
