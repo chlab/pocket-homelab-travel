@@ -56,8 +56,8 @@ func TestActivityLibrary(t *testing.T) {
 	call("PUT", item, input, 400)
 	delete(input, "metadata")
 	input["notes"] = "French grade: 5c"
-	input["category"] = "other"
-	if err := json.Unmarshal(call("PUT", item, input, 200), &act); err != nil || act.Notes != input["notes"] {
+	input["category"] = "task"
+	if err := json.Unmarshal(call("PUT", item, input, 200), &act); err != nil || act.Category != "task" || act.Notes != input["notes"] {
 		t.Fatal("notes lost on category change")
 	}
 	check("New crag", 0)

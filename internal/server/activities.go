@@ -13,7 +13,7 @@ import (
 
 var activityCategories = []string{
 	"camping", "canoeing", "climbing", "culture", "cycling", "events",
-	"excursions", "food", "hiking", "kayaking", "other", "swimming",
+	"excursions", "food", "hiking", "kayaking", "other", "swimming", "task",
 }
 
 func validateActivity(a *store.TripActivity, cover []byte) string {
