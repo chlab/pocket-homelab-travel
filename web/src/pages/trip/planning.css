@@ -26,3 +26,8 @@
 .booking-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr)); gap:16px; align-items:start }
 .booking-time { display:grid; gap:4px; margin:15px 0; padding:12px; border-radius:10px; background:var(--surface-2) }
 .month-entry.deadline { background:var(--warning-soft); color:var(--text) }
+.activity-index { margin:14px 0; border:1px solid var(--border); background:var(--surface); border-radius:12px }
+.activity-index summary { cursor:pointer; padding:13px; font-weight:600 }
+.activity-index>div { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); max-height:350px; overflow:auto }
+.activity-index article { display:flex; flex-direction:column; padding:12px; border-top:1px solid var(--border); gap:4px }
+.activity-index small { color:var(--muted) }

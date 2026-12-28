@@ -1,3 +1,4 @@
+import { activityLocations, coordinateKey, pinMarkers, LocationIndex } from './ActivityMap'
 import { useMemo, useState } from 'react'
 import { api, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
@@ -14,27 +15,33 @@ export function MapTab() {
   const { ov, trip, route, timeline, photos, canEdit, edit, extErrors } = useTrip()
   const { meta, settings } = useApp()
   const { toast } = useToast()
-  const [layers, setLayers] = useState({ places: true, lodging: true, route: true, visits: false, photos: false, numbers: true })
+  const [layers, setLayers] = useState({ activities:true, places: true, lodging: true, route: true, visits: false, photos: false, numbers: true })
   const [discover, setDiscover] = useState<{ cat: string; radius: number; results: GeoResult[]; busy: boolean; open: boolean }>({ cat: 'sight', radius: 3000, results: [], busy: false, open: false })
   const [center, setCenter] = useState<[number, number] | null>(null)
+  const [category,setCategory]=useState('')
+  const [status,setStatus]=useState('')
+  const [missingTiles,tileError]=useState(false)
   const [day, setDay] = useState<string>('all')
   const routeDays = route?.days || []
   const dayIndex = (d: string) => routeDays.findIndex(x => x.date === d)
   const dayColor = (d: string) => DAY_COLORS[Math.max(0, dayIndex(d)) % DAY_COLORS.length]
   const unit = settings?.distance_unit || 'km'
+  const {pins,matches}=useMemo(()=>activityLocations(ov,day,category,status),[ov,day,category,status])
   const markers = useMemo(() => {
     const out: Marker[] = []
+    if (layers.activities) out.push(...pinMarkers(pins,trip.id,esc))
+    const ordinary=ov.places.filter(p=>!layers.activities || p.lat==null || p.lng==null || !pins.has(coordinateKey(p.lat,p.lng)))
     if (layers.places) {
-      const scheduled = [...ov.places,...ov.activity_entries].filter(p => p.lat != null && p.day_date).sort((a, b) => a.day_date.localeCompare(b.day_date) || a.sort_order - b.sort_order)
+      const scheduled = ordinary.filter(p => p.lat != null && p.day_date).sort((a, b) => a.day_date.localeCompare(b.day_date) || a.sort_order - b.sort_order)
       scheduled.filter(p => day === 'all' || p.day_date === day).forEach((p, i) => out.push({ id: `p${p.id}`, lat: p.lat!, lng: p.lng!, label: p.name, icon: PLACE_ICONS[p.category], kind: p.status, number: layers.numbers ? (day === 'all' ? i + 1 : i + 1) : undefined, popup: `<b>${esc(p.name)}</b><br>${cap(p.category)} · ${fmtDate(p.day_date, false)}${p.address ? '<br>' + esc(p.address) : ''}`, onClick: () => edit('place', p, { activityEntry: ov.activity_entries.some(e=>e.id===p.id) }) }))
-      if (day === 'all') [...ov.places,...ov.activity_entries].filter(p => p.lat != null && !p.day_date).forEach(p => out.push({ id: `p${p.id}`, lat: p.lat!, lng: p.lng!, label: p.name, icon: PLACE_ICONS[p.category], kind: p.status === 'visited' ? 'visited' : 'idea', popup: `<b>${esc(p.name)}</b><br>${cap(p.category)} · idea`, onClick: () => edit('place', p, { activityEntry: ov.activity_entries.some(e=>e.id===p.id) }) }))
+      if (day === 'all') ordinary.filter(p => p.lat != null && !p.day_date).forEach(p => out.push({ id: `p${p.id}`, lat: p.lat!, lng: p.lng!, label: p.name, icon: PLACE_ICONS[p.category], kind: p.status === 'visited' ? 'visited' : 'idea', popup: `<b>${esc(p.name)}</b><br>${cap(p.category)} · idea`, onClick: () => edit('place', p, { activityEntry: ov.activity_entries.some(e=>e.id===p.id) }) }))
     }
     if (layers.lodging) ov.lodging.filter(l => l.lat != null).forEach(l => out.push({ id: `l${l.id}`, lat: l.lat!, lng: l.lng!, label: l.name, icon: LODGING_ICONS[l.type] || '🛏', kind: 'lodging', popup: `<b>${esc(l.name)}</b><br>${fmtDate(l.check_in, false)} – ${fmtDate(l.check_out, false)}`, onClick: () => edit('lodging', l) }))
     if (layers.visits) for (const d of timeline) for (const e of d.entries) if (day === 'all' || d.date === day) if (e.type === 'visit' && e.latitude != null && e.longitude != null) out.push({ id: `v${e.visit_id}`, lat: e.latitude, lng: e.longitude, label: e.name || 'stop', icon: '📌', kind: 'visit', popup: `<b>${esc(e.name || 'Stop')}</b><br>${fmtDate(d.date, false)} · ${Math.round(e.duration / 60)} min` })
     if (layers.photos) photos.filter(p => p.lat != null && (day === 'all' || p.taken_at.slice(0, 10) === day)).forEach(p => out.push({ id: `ph${p.id}`, lat: p.lat!, lng: p.lng!, label: p.file_name, icon: '📷', kind: 'photo', popup: `<img src="${V1}/trips/${trip.id}/photos/${p.id}/thumb" style="width:160px;border-radius:6px"><br>${fmtDate(p.taken_at.slice(0, 10), false)}` }))
     discover.results.forEach((r, i) => out.push({ id: `d${i}`, lat: r.lat, lng: r.lng, label: r.name, icon: '✚', kind: 'idea', popup: `<b>${esc(r.name)}</b><br>${esc(r.type || '')}${r.hours ? '<br>' + esc(r.hours) : ''}`, onClick: () => canEdit && edit('place', null, { name: r.name, category: discover.cat === 'historic' ? 'sight' : discover.cat === 'lodging' ? 'other' : discover.cat, lat: r.lat, lng: r.lng, link: r.website || '', phone: r.phone || '', address: r.display.replace(/^[\d.]+ km( · )?/, '') }) }))
     return out
-  }, [ov, layers, timeline, photos, discover.results, discover.cat, trip.id, canEdit, edit, day])
+  }, [pins, ov, layers, timeline, photos, discover.results, discover.cat, trip.id, canEdit, edit, day])
   const lines = useMemo(() => {
     const out: Line[] = []
     if (layers.route && route) for (const rd of route.days) {
@@ -43,7 +50,8 @@ export function MapTab() {
       for (const seg of rd.segments) out.push({ points: seg, color: DAY_COLORS[i % DAY_COLORS.length], weight: day === 'all' ? 3 : 4, opacity: day === 'all' ? .7 : .9, tooltip: `Day ${i + 1} · ${fmtDate(rd.date, false)} · ${fmtKm(rd.km, unit)}` })
     }
     if (layers.places && layers.numbers) {
-      const scheduled = [...ov.places,...ov.activity_entries].filter(p => p.lat != null && p.day_date && (day === 'all' || p.day_date === day)).sort((a, b) => a.day_date.localeCompare(b.day_date) || a.sort_order - b.sort_order)
+      const ordinary=ov.places
+      const scheduled = ordinary.filter(p => p.lat != null && p.day_date && (day === 'all' || p.day_date === day)).sort((a, b) => a.day_date.localeCompare(b.day_date) || a.sort_order - b.sort_order)
       if (scheduled.length > 1) out.push({ points: scheduled.map(p => [p.lat!, p.lng!] as [number, number]), color: '#64748b', dashed: true, weight: 2 })
     }
     if (day === 'all') for (const t of ov.transport) if (t.from_lat != null && t.to_lat != null) out.push({ points: [[t.from_lat, t.from_lng!], [t.to_lat, t.to_lng!]], color: '#7c3aed', dashed: true, weight: 2, noFit: true })
@@ -56,12 +64,13 @@ export function MapTab() {
     try { const r = await api.get<GeoResult[]>(`${V1}/geo/discover?lat=${c[0]}&lng=${c[1]}&radius=${discover.radius}&category=${discover.cat}`); setDiscover(d => ({ ...d, results: r, busy: false })); if (r.length === 0) toast('Nothing found there — try a bigger radius') } catch (e) { toast((e as Error).message, 'err'); setDiscover(d => ({ ...d, busy: false })) }
   }
   const tog = (k: keyof typeof layers) => setLayers(l => ({ ...l, [k]: !l[k] }))
-  const fitKey = `${day}:${markers.length}:${lines.length}:${discover.results.length}`
+  const fitKey = `${category}:${status}:${day}:${markers.length}:${lines.length}:${discover.results.length}`
   const selected = routeDays.find(d => d.date === day)
   return (
     <>
       <div className="toolbar">
         <div className="chips">
+          <button type="button" aria-pressed={layers.activities} className={'chip '+(layers.activities?'active':'')} onClick={()=>tog('activities')}>◆ Activities</button>
           <button type="button" className={`chip ${layers.places ? 'active' : ''}`} onClick={() => tog('places')}><Icon name="pin" size={13} />Places</button>
           <button type="button" className={`chip ${layers.numbers ? 'active' : ''}`} onClick={() => tog('numbers')}><Icon name="list" size={13} />Order</button>
           <button type="button" className={`chip ${layers.lodging ? 'active' : ''}`} onClick={() => tog('lodging')}><Icon name="bed" size={13} />Stays</button>
@@ -94,7 +103,19 @@ export function MapTab() {
         </div>
       )}
       {selected && <div className="hint-strip"><b>Day {dayIndex(selected.date) + 1}</b> · {weekday(selected.date, true)}, {fmtDate(selected.date)}{selected.start && ` · recorded ${selected.start}–${selected.end}`} · {fmtKm(selected.km, unit)}{(() => { const tl = timeline.find(x => x.date === selected.date); return tl ? ` · ${Object.entries(tl.summary.mode_distances || {}).filter(([, v]) => v >= 0.5).map(([m, v]) => `${m} ${fmtKm(v, unit)}`).join(', ')} · ${tl.entries.filter(e => e.type === 'visit').length} stops` : '' })()}<span className="spacer" /><span className="muted">Only this day's places{layers.photos ? ', photos' : ''}{layers.visits ? ', stops' : ''} are shown.</span></div>}
-      <MapView className="tall" markers={markers} lines={lines} center={trip.lat != null ? [trip.lat, trip.lng!] : undefined} zoom={10} fitKey={fitKey} onClick={(lat, lng) => { setCenter([lat, lng]); if (discover.open) runDiscover(lat, lng) }} />
+      {layers.activities&&<div className="toolbar">
+        <select className="act-select" aria-label="Activity category" value={category} onChange={e=>setCategory(e.target.value)}>
+          <option value="">All activities</option>{ov.activity_categories.map(c=><option key={c} value={c}>{cap(c)}</option>)}
+        </select>
+        <select className="act-select" aria-label="Activity dates" value={status} onChange={e=>setStatus(e.target.value)}>
+          <option value="">Any plan status</option><option value="planned">Planned</option><option value="idea">Unplanned</option>
+        </select>
+        <span className="muted small">{pins.size} approximate locations · Check access and ferry crossings</span>
+      </div>}
+      {missingTiles&&<p role="status" className="plan-warning">Some map tiles are unavailable. Pins and the location list still work.</p>}
+      <MapView onTileError={()=>tileError(true)} className="tall" markers={markers} lines={lines} center={trip.lat != null ? [trip.lat, trip.lng!] : undefined} zoom={10} fitKey={fitKey} onClick={(lat, lng) => { setCenter([lat, lng]); if (discover.open) runDiscover(lat, lng) }} />
+      {layers.places&&layers.numbers&&<p className="small muted">Dashed lines show visit order only. Ferry crossings and driving routes may differ.</p>}
+      {layers.activities&&<LocationIndex matches={matches} trip={trip.id}/>}
       <div className="legend"><span style={{ '--d': '#0284c7' } as React.CSSProperties}>planned</span><span style={{ '--d': '#d97706' } as React.CSSProperties}>booked</span><span style={{ '--d': '#16a34a' } as React.CSSProperties}>visited</span><span style={{ '--d': '#94a3b8' } as React.CSSProperties}>idea</span><span style={{ '--d': '#7c3aed' } as React.CSSProperties}>stay</span><span style={{ '--d': '#0ea5e9' } as React.CSSProperties}>recorded route (one colour per day)</span>{layers.visits && <span style={{ '--d': '#0ea5e9' } as React.CSSProperties}>stops</span>}{layers.photos && <span style={{ '--d': '#db2777' } as React.CSSProperties}>photos</span>}</div>
     </>
   )

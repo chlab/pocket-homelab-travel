@@ -25,7 +25,7 @@ function pinIcon(m: Marker): L.DivIcon {
 }
 
 /** A Leaflet map with pins and lines; fits to content unless a center is given. */
-export function MapView({ markers, lines = [], className = '', center, zoom, onClick, fitKey }: { markers: Marker[]; lines?: Line[]; className?: string; center?: [number, number]; zoom?: number; onClick?: (lat: number, lng: number) => void; fitKey?: string }) {
+export function MapView({ markers, lines = [], className = '', center, zoom, onClick, fitKey, onTileError }: { onTileError?:()=>void; markers: Marker[]; lines?: Line[]; className?: string; center?: [number, number]; zoom?: number; onClick?: (lat: number, lng: number) => void; fitKey?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layer = useRef<L.LayerGroup | null>(null)
@@ -36,7 +36,7 @@ export function MapView({ markers, lines = [], className = '', center, zoom, onC
     if (!ref.current || map.current) return
     const m = L.map(ref.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: true })
     m.setView(center || [45, 15], zoom || 5)
-    L.tileLayer(tiles.url, { attribution: tiles.attr, maxZoom: tiles.maxZoom || 19 }).addTo(m)
+    L.tileLayer(tiles.url, { attribution: tiles.attr, maxZoom: tiles.maxZoom || 19 }).on('tileerror',()=>onTileError?.()).addTo(m)
     if (tiles.overlay) L.tileLayer(tiles.overlay, { maxZoom: tiles.maxZoom || 19, pane: 'tilePane' }).addTo(m)
     layer.current = L.layerGroup().addTo(m)
     map.current = m
