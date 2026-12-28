@@ -29,8 +29,12 @@ export function Reservations() {
   const [filter,show]=useState('all')
   const update=(v:Partial<Reservation>)=>r&&set({...r,...v})
   const close=()=>{set(undefined);fail('');remove(false)}
-  // Keep existing links editable if an activity was later recategorized as a task.
-  const bookable = ov.activities.filter(a => a.category !== 'task' || a.id === r?.activity_id)
+  // Preserve existing links even if the activity's booking needs have changed.
+  const linkedId = items.find(item => item.id === r?.id)?.activity_id
+  const bookable = ov.activities.filter(a =>
+    a.id === linkedId ||
+    (a.category !== 'task' && (a.booking === 'required' || a.booking === 'recommended'))
+  )
   const sorted=items.filter(x=>filter==='all'||(filter==='upcoming'?x.status!=='cancelled'&&Date.parse(next(x))>=Date.now():x.status===filter))
     .sort((a,b)=>(next(a)||'z').localeCompare(next(b)||'z'))
   async function save() {
@@ -80,7 +84,7 @@ export function Reservations() {
         <fieldset disabled={!canEdit||deleting||busy} className="plan-fields">
           <Field label="Name"><input required value={r.title} onChange={e=>update({title:e.target.value})}/></Field>
           <Field label="Status"><select value={r.status} onChange={e=>update({status:e.target.value})}>{statuses.map(s=><option key={s} value={s}>{cap(s)}</option>)}</select></Field>
-          <Field label="Activity"><select value={r.activity_id} onChange={e=>update({activity_id:Number(e.target.value)})}><option value={0}>Independent</option>{bookable.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
+          <Field label="Activity" help="To list an outing here, set Reservations to Recommended or Required in Activities."><select value={r.activity_id} onChange={e=>update({activity_id:Number(e.target.value)})}><option value={0}>Independent</option>{bookable.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
           <Field label="Target date"><input type="date" value={r.target} onChange={e=>update({target:e.target.value})}/></Field>
           <div className="act-wide">Alternative dates
             {r.alternatives.map((d,i)=><div key={i} className="row"><input required type="date" aria-label={'Alternative '+(i+1)} value={d} onChange={e=>update({alternatives:r.alternatives.map((v,j)=>i===j?e.target.value:v)})}/><button type="button" className="btn" onClick={()=>update({alternatives:r.alternatives.filter((_,j)=>i!==j)})}>Remove</button></div>)}
