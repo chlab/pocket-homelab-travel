@@ -3,36 +3,23 @@ package server
 import (
 	"database/sql"
 	"errors"
-	"math"
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/abjelosevic88/pocket-homelab-travel/internal/store"
 )
 
-var activityFields = map[string][]string{
-	"hiking":     {"distance_km", "ascent_m"},
-	"climbing":   {"grade", "pitches", "protection", "ascent_m", "approach"},
-	"canoeing":   {"distance_km", "portages", "rental"},
-	"kayaking":   {"distance_km", "portages", "rental"},
-	"cycling":    {"distance_km", "ascent_m", "rental"},
-	"camping":    {"facilities", "access"},
-	"swimming":   {"access", "facilities"},
-	"excursions": {"access", "distance_km"},
-	"culture":    {"venue"},
-	"events":     {"venue", "schedule"},
-	"food":       {"venue", "speciality"},
-	"other":      {},
+var activityCategories = []string{
+	"camping", "canoeing", "climbing", "culture", "cycling", "events",
+	"excursions", "food", "hiking", "kayaking", "other", "swimming",
 }
 
 func validateActivity(a *store.TripActivity, cover []byte) string {
 	a.Name = strings.TrimSpace(a.Name)
 	a.Region = strings.TrimSpace(a.Region)
-	fields, ok := activityFields[a.Category]
-	if !ok || a.Name == "" || len([]rune(a.Name)) > 160 {
+	if !slices.Contains(activityCategories, a.Category) || a.Name == "" || len([]rune(a.Name)) > 160 {
 		return "Choose a category and enter a name of up to 160 characters"
 	}
 	if a.MinDays < 0 || a.MaxDays < 0 || a.MaxDays != 0 && a.MaxDays < a.MinDays || a.MinDays == 0 && a.MaxDays > 0 {
@@ -60,32 +47,14 @@ func validateActivity(a *store.TripActivity, cover []byte) string {
 			return "Use full http or https links"
 		}
 	}
-	for key, v := range a.Metadata {
-		if !slices.Contains(fields, key) || strings.TrimSpace(v) == "" || len(v) > 500 {
-			return "Invalid activity field: " + key
-		}
-		switch key {
-		case "portages", "pitches", "ascent_m":
-			n, err := strconv.Atoi(v)
-			if err != nil || n < 0 || key == "pitches" && n == 0 {
-				return "Invalid number: " + key
-			}
-		case "distance_km":
-			n, err := strconv.ParseFloat(v, 64)
-			if err != nil || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 {
-				return "Invalid distance"
-			}
-		}
-	}
+
 	if len(cover) > 0 {
 		mime := http.DetectContentType(cover)
 		if len(cover) > 5<<20 || !slices.Contains([]string{"image/jpeg", "image/png", "image/webp"}, mime) {
 			return "Choose a JPEG, PNG or WebP up to 5 MiB"
 		}
 	}
-	if a.Metadata == nil {
-		a.Metadata = map[string]string{}
-	}
+
 	if a.PlaceIDs == nil {
 		a.PlaceIDs = []int64{}
 	}
@@ -131,7 +100,10 @@ func (s *Server) handleActivities(w http.ResponseWriter, r *http.Request) {
 		store.TripActivity
 		Cover []byte `json:"cover"`
 	}
-	if decode(r, &in) != nil {
+	if keys, err := decodeKeys(r, &in); keys["metadata"] {
+		writeErr(w, 400, "Activity details now belong in notes. Reload before editing.")
+		return
+	} else if err != nil {
 		writeErr(w, 400, "Invalid activity")
 		return
 	}

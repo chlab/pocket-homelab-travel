@@ -109,8 +109,7 @@ Example POST body for a single day at a crag
   "description": "A short day at the wall", "min_days": 0.5, "max_days": 1,
   "difficulty": "moderate", "best_months": [5,6,7], "favourite": true,
   "booking": "none", "links": ["https://example.org/topo"], "last_verified": "2026-05-01",
-  "notes": "Check access", "place_ids": [14,15],
-  "metadata": {"grade":"5c","pitches":"3","protection":"Sport"}
+  "notes": "Check access\n\nFrench grade: 5c\nPitches: 3\nProtection: Sport", "place_ids": [14,15]
 }
 ```
 
@@ -122,7 +121,7 @@ curl -fsS "$base" | jq 'map(select(.id == 3))[0] | .place_ids = []' |
   curl -fsS -X PUT -H 'Content-Type: application/json' --data-binary @- "$base/3"
 ```
 
-Only name and category are required. The `activity_fields` map in the overview lists the metadata keys permitted for each category. Values are strings. Distances are nonnegative numbers, ascent and portages are nonnegative integers and pitches are positive integers. Supported categories are hiking, climbing, canoeing, kayaking, cycling, camping, swimming, excursions, culture, events, food and other.
+Only name and category are required. The overview lists valid categories in `activity_categories`. Put route details, gear and other activity-specific information in searchable free-form `notes`. Supported categories are hiking, climbing, canoeing, kayaking, cycling, camping, swimming, excursions, culture, events, food and other.
 
 Durations use days, including fractions. A missing maximum defaults to the minimum. Zero for both means unspecified. Months are unique integers from 1 to 12. Difficulty accepts easy, moderate, hard or expert. Booking accepts none, recommended or required. Empty strings mean unknown. Links use HTTP(S) and dates use YYYY-MM-DD.
 

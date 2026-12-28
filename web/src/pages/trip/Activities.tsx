@@ -10,13 +10,10 @@ import './activities.css'
 const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
 const booking = ['none', 'recommended', 'required']
 const levels = ['easy', 'moderate', 'hard', 'expert']
-const labels: Record<string,string> = {
-  grade: 'French grade', distance_km: 'Distance (km)', ascent_m: 'Ascent (m)', rental: 'Rental access',
-}
 const blank: Activity = {
   id: 0, name: '', description: '', category: 'hiking', region: '', min_days: 0, max_days: 0,
   best_months: [], favourite: false, booking: '', difficulty: '', links: [], last_verified: '',
-  notes: '', metadata: {}, place_ids: [], cover_version: 0, credit: '',
+  notes: '', place_ids: [], cover_version: 0, credit: '',
 }
 
 function duration(a: Activity) {
@@ -61,7 +58,7 @@ export function Activities() {
   const base = `${V1}/trips/${trip.id}/activities`
   const all = ov.activities || []
   const selected = all.find(a => a.id === active)
-  const categories = Object.keys(ov.activity_fields || {}).sort()
+  const categories = ov.activity_categories
   const regions = [...new Set(all.map(a => a.region).filter(Boolean))].sort()
   const places = (a: Activity) => ov.places.filter(p => a.place_ids.includes(p.id))
   const f = filters
@@ -69,7 +66,7 @@ export function Activities() {
   const filter = (k:string, label:string, options:string[]) =>
     <Choice label={label} options={options} value={f[k] || ''} change={v => set(k,v)} />
   const visible = all.filter(a =>
-    (!f.q || [a.name,a.region,a.description,a.notes,...Object.values(a.metadata),...places(a).map(p=>p.name)].join(' ').toLowerCase().includes(f.q.trim().toLowerCase())) &&
+    (!f.q || [a.name,a.region,a.description,a.notes,...places(a).map(p=>p.name)].join(' ').toLowerCase().includes(f.q.trim().toLowerCase())) &&
     (!f.category || a.category === f.category) && (!f.region || a.region === f.region) &&
     (!f.month || a.best_months.includes(months.indexOf(f.month)+1)) &&
     (!f.duration || (f.duration === 'Day trip' ? a.min_days > 0 && a.min_days <= 1 :
@@ -122,7 +119,7 @@ export function Activities() {
           <span className="act-body">
             <small>{a.region || 'Region open'}</small>
             <strong>{a.name}</strong>
-            <span>{[duration(a),cap(a.difficulty),a.metadata.grade,a.metadata.distance_km && a.metadata.distance_km+' km',a.metadata.pitches && a.metadata.pitches+' pitches'].filter(Boolean).join(' · ')}</span>
+            <span>{[duration(a),cap(a.difficulty)].filter(Boolean).join(' · ')}</span>
             <small>{[a.best_months.map(m=>months[m-1]).join(' '),a.booking==='required' && 'Booking required'].filter(Boolean).join(' · ')}</small>
           </span>
         </button>
@@ -141,9 +138,8 @@ export function Activities() {
           <dl>
             <dt>Best months</dt><dd>{selected.best_months.map(m=>months[m-1]).join(' · ') || 'Unspecified'}</dd>
             <dt>Reservations</dt><dd>{cap(selected.booking) || 'Check before going'}</dd>
-            {Object.entries(selected.metadata).map(([k,v])=><div key={k}><dt>{labels[k] || cap(k)}</dt><dd>{v}</dd></div>)}
           </dl>
-          {selected.notes && <p>{selected.notes}</p>}
+          {selected.notes && <div><b>Notes</b><p>{selected.notes}</p></div>}
           {!!selected.place_ids.length && <div><b>Linked places</b>{places(selected).map(p=><button key={p.id} className="btn" onClick={()=>{setActive(undefined);edit('place',p)}}>{p.name}</button>)}</div>}
           {selected.links.map((link,i)=><a key={i} href={link} target="_blank" rel="noreferrer">{link} ↗</a>)}
           {selected.last_verified && <small>Last verified {selected.last_verified}</small>}
@@ -179,11 +175,10 @@ function Editor({initial,busy,cancel,save}: {
   </>}>
     <form id="activity-form" className="act-form" onSubmit={e=>{
       e.preventDefault()
-      save({...a, max_days:a.max_days || a.min_days, links:links.split('\n').map(x=>x.trim()).filter(Boolean),
-        metadata:Object.fromEntries(Object.entries(a.metadata).filter(([,v])=>v.trim()))},cover)
+      save({...a, max_days:a.max_days || a.min_days, links:links.split('\n').map(x=>x.trim()).filter(Boolean)},cover)
     }}>
       <Field label="Activity name"><input required maxLength={160} value={a.name} onChange={e=>update({name:e.target.value})}/></Field>
-      <Field label="Category"><Choice required label="Category" options={Object.keys(ov.activity_fields || {}).sort()} value={a.category} change={category=>update({category,metadata:Object.fromEntries(Object.entries(a.metadata).filter(([k])=>ov.activity_fields[category].includes(k)))})}/></Field>
+      <Field label="Category"><Choice required label="Category" options={ov.activity_categories} value={a.category} change={category=>update({category})}/></Field>
       <Field label="Region"><input list="activity-regions" value={a.region} onChange={e=>update({region:e.target.value})}/></Field>
       <datalist id="activity-regions">{[...new Set(ov.activities.map(x=>x.region))].map(r=><option key={r}>{r}</option>)}</datalist>
       <Field label="Difficulty"><Choice options={levels} label="Unspecified" value={a.difficulty} change={difficulty=>update({difficulty})}/></Field>
@@ -192,11 +187,8 @@ function Editor({initial,busy,cancel,save}: {
       <div className="act-wide">Best months<div className="act-months">{months.map((m,i)=><button type="button" className="btn" key={m} aria-pressed={a.best_months.includes(i+1)} onClick={()=>update({best_months:toggle(a.best_months,i+1)})}>{m}</button>)}</div></div>
       <Field label="Reservations"><Choice options={booking} label="Unknown" value={a.booking} change={booking=>update({booking})}/></Field>
       <Field label="Last verified"><input type="date" value={a.last_verified} onChange={e=>update({last_verified:e.target.value})}/></Field>
-      {ov.activity_fields[a.category].map(k=><Field key={k} label={labels[k] || cap(k)}>
-        <input maxLength={500} value={a.metadata[k] || ''} onChange={e=>update({metadata:{...a.metadata,[k]:e.target.value}})}/>
-      </Field>)}
       <Field className="act-wide" label="Description"><textarea value={a.description} onChange={e=>update({description:e.target.value})}/></Field>
-      <Field className="act-wide" label="Notes"><textarea value={a.notes} onChange={e=>update({notes:e.target.value})}/></Field>
+      <Field className="act-wide" label="Notes"><textarea rows={5} value={a.notes} onChange={e=>update({notes:e.target.value})}/></Field>
       <div className="act-wide">
         <select className="act-select" aria-label="Link a place" value="" onChange={e=>update({place_ids:toggle(a.place_ids,Number(e.target.value))})}>
           <option value="" disabled>Link a place…</option>

@@ -51,7 +51,7 @@ export interface Budget {
 }
 export interface Overview {
   activities: TripActivity[]
-  activity_fields: Record<string, string[]>
+  activity_categories: string[]
   overnights: Record<string, string>
   trip: Trip; places: Place[]; lodging: Lodging[]; transport: Transport[]; expenses: Expense[]; checklists: Checklist[]
   journal: JournalEntry[]; documents: Doc[]; budget: Budget
@@ -155,7 +155,6 @@ export interface TripActivity {
   links: string[]
   last_verified: string
   notes: string
-  metadata: Record<string, string>
   place_ids: number[]
   cover_version: number
   credit: string

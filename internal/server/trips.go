@@ -527,7 +527,7 @@ func (s *Server) handleTripOverview(w http.ResponseWriter, r *http.Request) {
 	// Freshness of the cost sync.
 	_, syncedAt, _ := s.store.CacheGet(ctx, cacheKey(t.ID, "firefly-synced"))
 	writeJSON(w, http.StatusOK, map[string]any{
-		"trip": t, "activities": activities, "activity_fields": activityFields, "overnights": overnights, "places": places, "lodging": lodging, "transport": transport, "expenses": expenses,
+		"trip": t, "activities": activities, "activity_categories": activityCategories, "overnights": overnights, "places": places, "lodging": lodging, "transport": transport, "expenses": expenses,
 		"checklists": lists, "journal": journal, "documents": docs, "budget": budget,
 		"integrations": map[string]any{
 			"firefly": map[string]any{"configured": moneyVia != "", "via": moneyVia, "tag": t.FireflyTag, "synced_at": syncedAt},

@@ -52,12 +52,14 @@ func TestActivityLibrary(t *testing.T) {
 	}
 	check("Crag", 1)
 	input["place_ids"] = []int64{}
-	for _, meta := range []map[string]string{{"portages": "2"}, {"pitches": "-1"}} {
-		input["metadata"] = meta
-		call("PUT", item, input, 400)
+	input["metadata"] = map[string]string{"grade": "5c"}
+	call("PUT", item, input, 400)
+	delete(input, "metadata")
+	input["notes"] = "French grade: 5c"
+	input["category"] = "other"
+	if err := json.Unmarshal(call("PUT", item, input, 200), &act); err != nil || act.Notes != input["notes"] {
+		t.Fatal("notes lost on category change")
 	}
-	input["metadata"] = map[string]string{"grade": "5c", "pitches": "4"}
-	call("PUT", item, input, 200)
 	check("New crag", 0)
 	call("GET", item+"/cover", nil, 200)
 	input["cover"] = ""

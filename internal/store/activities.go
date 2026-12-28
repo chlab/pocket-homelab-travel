@@ -7,21 +7,20 @@ import (
 )
 
 type ActivityDetails struct {
-	Name        string            `json:"name"`
-	Category    string            `json:"category"`
-	Description string            `json:"description"`
-	Region      string            `json:"region"`
-	MinDays     float64           `json:"min_days"`
-	MaxDays     float64           `json:"max_days"`
-	BestMonths  []int             `json:"best_months"`
-	Favourite   bool              `json:"favourite"`
-	Booking     string            `json:"booking"`
-	Links       []string          `json:"links"`
-	Verified    string            `json:"last_verified"`
-	Notes       string            `json:"notes"`
-	Difficulty  string            `json:"difficulty"`
-	Metadata    map[string]string `json:"metadata"`
-	Credit      string            `json:"credit"`
+	Name        string   `json:"name"`
+	Category    string   `json:"category"`
+	Description string   `json:"description"`
+	Region      string   `json:"region"`
+	MinDays     float64  `json:"min_days"`
+	MaxDays     float64  `json:"max_days"`
+	BestMonths  []int    `json:"best_months"`
+	Favourite   bool     `json:"favourite"`
+	Booking     string   `json:"booking"`
+	Links       []string `json:"links"`
+	Verified    string   `json:"last_verified"`
+	Notes       string   `json:"notes"`
+	Difficulty  string   `json:"difficulty"`
+	Credit      string   `json:"credit"`
 }
 
 type TripActivity struct {
