@@ -23,3 +23,6 @@
 .resize-grip { cursor:ew-resize; padding:3px; opacity:.65 }
 @container (max-width:600px) { .visit-bar { padding:3px; font-size:10px; margin:1px; border-left-width:2px } .visit-bar span:first-child { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden } .resize-grip { display:none } }
 @media(max-width:550px){ .plan-fields { grid-template-columns:minmax(0,1fr) } }
+.booking-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr)); gap:16px; align-items:start }
+.booking-time { display:grid; gap:4px; margin:15px 0; padding:12px; border-radius:10px; background:var(--surface-2) }
+.month-entry.deadline { background:var(--warning-soft); color:var(--text) }

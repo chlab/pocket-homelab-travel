@@ -125,6 +125,13 @@ func (s *Store) SaveActivity(ctx context.Context, trip int64, a *TripActivity, c
 }
 
 func (s *Store) DeleteActivity(ctx context.Context, trip, id int64) error {
+	var linked int
+	if err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM reservation_lists,json_each(items) WHERE trip_id=? AND json_extract(value,'$.activity_id')=?`, trip, id).Scan(&linked); err != nil {
+		return err
+	}
+	if linked > 0 {
+		return ErrReservationLinked
+	}
 	res, err := s.DB.ExecContext(ctx, "DELETE FROM activities WHERE trip_id=? AND id=?", trip, id)
 	if err != nil {
 		return err

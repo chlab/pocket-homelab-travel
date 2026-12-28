@@ -347,6 +347,7 @@ func (s *Server) Router() http.Handler {
 				r.Delete("/", s.handleDeleteTrip)
 				r.Get("/overview", s.handleTripOverview)
 				r.Put("/overnights/{date}", s.handleOvernight)
+				r.Put("/reservations", s.handleReservations)
 				r.Get("/plans", s.handlePlans)
 				r.Post("/plans", s.handlePlans)
 				r.Put("/plans/{id}", s.handlePlans)
@@ -516,6 +517,9 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 
 func (s *Server) fail(w http.ResponseWriter, err error, context string) {
 	switch {
+	case errors.Is(err, store.ErrReservationLinked):
+		writeErr(w, 409, err.Error())
+		return
 	case errors.Is(err, store.ErrNotFound):
 		writeErr(w, http.StatusNotFound, "not found")
 		return

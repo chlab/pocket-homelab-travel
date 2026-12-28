@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Card, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { api, V1 } from '../../lib/api'
-import { addDays, fmtClock, fmtDate, todayISO, weekday } from '../../lib/format'
+import { fmtClock, fmtDate, todayISO, weekday } from '../../lib/format'
 import { useTrip } from './ctx'
 import type { Row } from './Itinerary'
 import '../../styles/month.css'
@@ -56,9 +56,9 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
 
   return <Card flush className="month-card">
     <div className="month-tools row wrap">
-      <button className="btn ghost sm" aria-label="Previous month" disabled={first === days[0]} onClick={() => select(addDays(first, -1))}><Icon name="chevron-left" /></button>
+      <button className="btn ghost sm" aria-label="Previous month" disabled={first === days[0]} onClick={() => select(days[days.indexOf(first)-1])}><Icon name="chevron-left" /></button>
       <h2 aria-live="polite">{heading}</h2>
-      <button className="btn ghost sm" aria-label="Next month" disabled={last === days[days.length-1]} onClick={() => select(addDays(last, 1))}><Icon name="chevron-right" /></button>
+      <button className="btn ghost sm" aria-label="Next month" disabled={last === days[days.length-1]} onClick={() => select(days[days.indexOf(last)+1])}><Icon name="chevron-right" /></button>
       <span className="spacer" />
       <input aria-label="Jump to date" type="date" min={days[0]} max={days.at(-1)} value={selected} onChange={e => { if (days.includes(e.target.value)) select(e.target.value) }} />
     </div>
@@ -149,7 +149,8 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
 }
 
 export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
-  const { ov, trip, canEdit, edit, patch } = useTrip()
+  const { ov, trip, canEdit:editable, edit, patch } = useTrip()
+  const canEdit=editable&&trip.start_date<=day&&day<=trip.end_date
   const { toast } = useToast()
   const stays = ov.lodging.filter(l => l.check_in && l.check_in.slice(0,10) <= day && day < l.check_out.slice(0,10))
   const current = sleeping(ov)[day] || ''
@@ -166,7 +167,7 @@ export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
   }
   return <Card title={weekday(day,true)+', '+fmtDate(day,false)} className="day-detail"
     actions={canEdit && <button className="btn sm" onClick={()=>edit('place',null,{day_date:day})}><Icon name="plus" size={14}/> Add</button>}>
-    <h4>Overnight</h4>
+    {trip.start_date<=day && day<=trip.end_date && <><h4>Overnight</h4>
     {current && <div className="row"><Icon name="moon" size={14}/>{current}</div>}
     {!current && !stays.length && <span className="muted small">No location set</span>}
     {stays.map(l => <button key={l.id} className="detail-line" onClick={()=>edit('lodging',l)}>
@@ -182,7 +183,7 @@ export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
           {ov.overnights[day] && <button type="button" className="btn sm ghost" disabled={saving} onClick={()=>save('')}>Clear</button>}
         </div>
       </form>)}
-    <h4>Day plan</h4>
+    </>}<h4>Day plan</h4>
     {!rows.length && <span className="muted small">Free day</span>}
     {rows.map(r=><button key={r.key} className="detail-line" disabled={!r.onClick} onClick={r.onClick}>
       <span>{r.icon}</span><span>{time(r) && time(r)+' · '}{r.title}

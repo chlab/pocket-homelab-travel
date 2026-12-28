@@ -142,3 +142,7 @@ GET /trips/{tripID}/plans returns the overview's plans array. POST to that colle
 ```
 
 Dates are inclusive trip-local days. Times use HH:MM. States are tentative, scheduled, booked, completed and cancelled. Stages are ordered by unique zero-based day offsets. Routes reference related activities in this trip. Sources are read-only links to converted itinerary rows.
+
+## Reservations
+
+PUT /trips/{tripID}/reservations accepts the complete overview reservations object with version and items. Use the returned list for the next edit. A stale version returns 409. Dependencies are reservation IDs in the same list. Source timestamps use YYYY-MM-DDTHH:MM in the named IANA zone. The server derives UTC instants and rejects ambiguous or missing times. Markers use the booking provider's calendar day. Confirmation references are visible to trip members.

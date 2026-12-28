@@ -1,3 +1,4 @@
+import { bookingDates } from './Reservations'
 import { useSearchParams } from 'react-router-dom'
 import { PlanEditor, Planner, livePlans, includesDay } from './Planning'
 import type { Plan } from '../../lib/types'
@@ -6,7 +7,7 @@ import { api, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
 import type { Place } from '../../lib/types'
 import { LODGING_ICONS, PLACE_ICONS, TRANSPORT_ICONS, WX_ICON } from '../../lib/types'
-import { daysBetween, dateRange, fmtClock, fmtDate, fmtDateTime, fmtDuration, fmtKm, todayISO, weekday } from '../../lib/format'
+import { addDays, daysBetween, dateRange, fmtClock, fmtDate, fmtDateTime, fmtDuration, fmtKm, todayISO, weekday } from '../../lib/format'
 import { Card, Empty, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { useTrip } from './ctx'
@@ -15,10 +16,10 @@ import { PlanModal } from './ai'
 
 import { MonthGrid, DayDetails } from './MonthGrid'
 
-export type Row = { key: string; when: string; kind: 'plan' | 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
+export type Row = { key: string; when: string; kind: 'deadline' | 'plan' | 'place' | 'lodging-in' | 'lodging-out' | 'transport' | 'journey' | 'visit'; icon: string; title: string; sub: string; place?: Place; onClick?: () => void; cls?: string }
 
 export function Itinerary() {
-  const { ov, trip, weather, timeline, route, canEdit, edit, reload } = useTrip()
+  const { ov, trip, weather, timeline, route, canEdit, edit, reload, go } = useTrip()
   const { settings } = useApp()
   const { toast } = useToast()
   const [dragId, setDragId] = useState<number | null>(null)
@@ -31,14 +32,22 @@ export function Itinerary() {
   const [params]=useSearchParams()
   const [selection, select] = useState(params.get('date')||today)
   const [planning,planVisit]=useState<Plan>()
-  const days = dateRange(trip.start_date, trip.end_date)
+  const markers=bookingDates(ov.reservations.items)
+  const tripDays=dateRange(trip.start_date,trip.end_date)
+  const extras=markers.map(m=>m.value.slice(0,10)).filter(d=>d<trip.start_date||d>trip.end_date)
+  const additional=new Set(extras.map(d=>d.slice(0,7)))
+  const days=[...new Set([...tripDays,...Array.from(additional).flatMap(m=>dateRange(m+'-01',addDays(m+'-01',30)).filter(d=>d.startsWith(m)))])].sort()
   if (days.length === 0) return <Empty title="Set the trip dates first">The itinerary is one column per day; places, stays and transport fall into place by date.</Empty>
-  const selected = days.includes(selection) ? selection : days[0]
+  const selected = days.includes(selection) && (selection!==today||tripDays.includes(today)||params.has('date')) ? selection : trip.start_date
+  const inTrip=tripDays.includes(selected)
   const used = new Set(ov.plans.flatMap(p=>Object.keys(p.sources).map(Number)))
   const entries = [...ov.places, ...ov.activity_entries].filter(p=>!used.has(p.id))
   const ideas = entries.filter(p => !p.day_date)
   const rowsFor = (d: string): Row[] => {
     const rows: Row[] = []
+    for(const {r,value,label} of markers) if(value.startsWith(d))rows.push({
+      key:'deadline'+r.id+label,kind:'deadline',icon:'◷',when:value.slice(11,16),title:label+' · '+r.title,sub:r.timezone,
+      onClick:()=>go('reservations?id='+r.id)})
     for (const visit of livePlans(ov).filter(p=>includesDay(p,d))) {
       const a=ov.activities.find(x=>x.id===visit.activity_id)
       const offset=daysBetween(visit.start_date,d)
@@ -67,7 +76,7 @@ export function Itinerary() {
     return rows.sort((a, b) => a.when.localeCompare(b.when))
   }
   const drop = async (day: string, beforeKey?: string) => {
-    if (dragId == null) return
+    if (dragId == null || (day && !tripDays.includes(day))) return
     const current = entries.filter(p => p.day_date === day && p.id !== dragId).sort((a, b) => a.sort_order - b.sort_order).map(p => p.id)
     const idx = beforeKey ? current.indexOf(Number(beforeKey.slice(1))) : -1
     if (idx >= 0) current.splice(idx, 0, dragId); else current.push(dragId)
@@ -85,7 +94,7 @@ export function Itinerary() {
       <div className="segmented" role="group" aria-label="Itinerary view">
         {['Month', 'List'].map((label, i) => <button key={label} aria-pressed={month === (i === 0)} className={month === (i === 0) ? 'active' : ''} onClick={() => setMonth(i === 0)}>{label}</button>)}
       </div>
-      <span className="muted small">{days.length} days · {entries.length - ideas.length + livePlans(ov).length} scheduled · {ideas.length} ideas</span>
+      <span className="muted small">{tripDays.length} days · {entries.length - ideas.length + livePlans(ov).length} scheduled · {ideas.length} ideas</span>
       <span className="spacer" />
       {canEdit && ov.integrations.ai.configured && <button type="button" className="btn sm" onClick={() => setPlan(true)}><Icon name="sparkles" size={14} />Plan my days</button>}
       {hasRecorded && <label className="row small muted" style={{ gap: 4 }}><input type="checkbox" checked={showRecorded} onChange={e => setShowRecorded(e.target.checked)} style={{ width: 'auto' }} /> show Dawarich</label>}
@@ -97,7 +106,8 @@ export function Itinerary() {
       <Card flush>
         <div className="pad">
           <span className="muted small">Drag entries between days to reschedule · tick when visited</span>
-          {days.map((d, i) => {
+          {days.filter(d=>tripDays.includes(d)||extras.includes(d)).map((d) => {
+            const i=tripDays.indexOf(d)
             const rows = rowsFor(d)
             const wx = weather.find(w => w.date === d)
             const km = route?.days_km?.[d]
@@ -110,7 +120,7 @@ export function Itinerary() {
                   {(wx || km) && <div className="wx">{wx && <span><span className="big">{WX_ICON(wx.code)}</span> {Math.round(wx.tmax)}° <span className="muted">/ {Math.round(wx.tmin)}°</span></span>}{km != null && km > 0 && <span className="muted" title="Recorded by Dawarich"><Icon name="route" size={13} />{fmtKm(km, unit)}</span>}</div>}
                 </div>
                 <div className={`day-items ${over === d ? 'over' : ''}`} onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver(d) } }} onDragLeave={() => setOver(o => o === d ? null : o)} onDrop={e => { e.preventDefault(); drop(d) }}>
-                  {rows.length === 0 && <div className="item ghost" onClick={() => canEdit && edit('place', null, { day_date: d })}>Free day{canEdit && ' — click to add something or drop a place here'}</div>}
+                  {rows.length === 0 && <div className="item ghost" onClick={() => canEdit && tripDays.includes(d) && edit('place', null, { day_date: d })}>Free day{canEdit && ' — click to add something or drop a place here'}</div>}
                   {rows.map(r => (
                     <div key={r.key} className={`item ${r.kind === 'journey' || r.kind === 'visit' ? 'recorded' : ''} ${dragId != null && r.place?.id === dragId ? 'dragging' : ''}`} draggable={canEdit && !!r.place} onDragStart={() => r.place && setDragId(r.place.id)} onDragEnd={() => { setDragId(null); setOver(null) }}
                       onDragOver={e => { if (dragId != null && r.place) { e.preventDefault(); e.stopPropagation(); setOver(d) } }} onDrop={e => { if (r.place) { e.preventDefault(); e.stopPropagation(); drop(d, r.key) } }} onClick={r.onClick}>
@@ -130,7 +140,7 @@ export function Itinerary() {
       <div>
         {month && <DayDetails key={selected} day={selected} rows={rowsFor(selected)} />}
 
-        <Planner day={selected} open={planVisit}/>
+        {inTrip && <Planner day={selected} open={planVisit}/>}
         <Card title={`Ideas · ${ideas.length}`} actions={canEdit && <button type="button" className="btn ghost sm" onClick={() => edit('place', null, {})}><Icon name="plus" size={14} />Add</button>}>
           {ideas.length === 0 ? <p className="muted small">Every entry has a day. Add more ideas from the Places tab or Discover on the map.</p> : (
             <div className="day-items" onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver('') } }} onDrop={e => { e.preventDefault(); drop('') }}>

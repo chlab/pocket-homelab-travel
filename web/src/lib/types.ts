@@ -52,6 +52,7 @@ export interface Budget {
 export interface Overview {
   activity_entries: Place[]
   entry_activities: Record<number, number>
+  reservations: ReservationList
   plans: Plan[]
   activities: TripActivity[]
   activity_categories: string[]
@@ -185,3 +186,23 @@ export interface Plan {
   stages: PlanStage[]
   sources: Record<number,number>
 }
+
+export interface Reservation {
+  id: number
+  activity_id: number
+  title: string
+  url: string
+  opens: string
+  opens_utc: string
+  timezone: string
+  target: string
+  alternatives: string[]
+  dependencies: number[]
+  confirmation: string
+  cancel_by: string
+  cancel_utc: string
+  status: string
+  notes: string
+  markers: boolean
+}
+export interface ReservationList { version:number; items:Reservation[] }
