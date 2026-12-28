@@ -88,3 +88,42 @@ Three read-only routes in the shape every Pocket app answers in (Pocket Core's `
 ## Misc
 
 `GET /home` (home page data), `GET /dashboard` (flat numbers for a Homepage widget: `trips`, `upcoming`, `days_traveled`, `places`, `next_trip_text`), `GET /meta` (category lists), `/users`, `/settings` (the caller's own preferences and integrations; title and `fx_auto` are box-wide, admin only), `/settings/system` (admin), `/tokens`, `GET /backup` (SQLite download, admin), `/healthz`, `/readyz`, `/metrics`.
+
+## Activity library
+
+Under `/api/v1/trips/{tripID}`, readers can list activities and view covers. Writers can create, replace and delete activities. The same routes work in no-login mode. Existing `/activity` history and place visits are independent.
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/activities` | Array, also included as `activities` in `/overview` |
+| POST | `/activities` | 201 and the created activity |
+| PUT | `/activities/{id}` | 200 and the replacement activity |
+| DELETE | `/activities/{id}` | 204, leaving places intact |
+| GET | `/activities/{id}/cover` | Image bytes or 404 |
+
+Example POST body for a single day at a crag
+
+```json
+{
+  "name": "Practice laps", "category": "climbing", "region": "Example Valley",
+  "description": "A short day at the wall", "min_days": 0.5, "max_days": 1,
+  "difficulty": "moderate", "best_months": [5,6,7], "favourite": true,
+  "booking": "none", "links": ["https://example.org/topo"], "last_verified": "2026-05-01",
+  "notes": "Check access", "place_ids": [14,15],
+  "metadata": {"grade":"5c","pitches":"3","protection":"Sport"}
+}
+```
+
+Use existing IDs from the trip or omit `place_ids`. Deleting a place removes only its links. For example, to unlink all places while keeping the other fields, send the returned object back with `place_ids` set to `[]`.
+
+```sh
+base=http://localhost:8080/api/v1/trips/1/activities
+curl -fsS "$base" | jq 'map(select(.id == 3))[0] | .place_ids = []' |
+  curl -fsS -X PUT -H 'Content-Type: application/json' --data-binary @- "$base/3"
+```
+
+Only name and category are required. The `activity_fields` map in the overview lists the metadata keys permitted for each category. Values are strings. Distances are nonnegative numbers, ascent and portages are nonnegative integers and pitches are positive integers. Supported categories are hiking, climbing, canoeing, kayaking, cycling, camping, swimming, excursions, culture, events, food and other.
+
+Durations use days, including fractions. A missing maximum defaults to the minimum. Zero for both means unspecified. Months are unique integers from 1 to 12. Difficulty accepts easy, moderate, hard or expert. Booking accepts none, recommended or required. Empty strings mean unknown. Links use HTTP(S) and dates use YYYY-MM-DD.
+
+For a local cover, include `cover` as a base64 string (JPEG, PNG or WebP, up to 5 MiB decoded) and `credit` for attribution and licence. Omit `cover` on PUT to retain the image, or send an empty string to remove it. Read responses include `cover_version` instead of the bytes. Zero means no cover.

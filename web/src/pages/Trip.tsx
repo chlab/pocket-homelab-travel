@@ -11,6 +11,7 @@ import { useApp } from '../lib/app-context'
 import { TripCtx, type EditKind } from './trip/ctx'
 import { OverviewTab } from './trip/Overview'
 import { Itinerary } from './trip/Itinerary'
+import { Activities } from './trip/Activities'
 import { Places, PlaceModal } from './trip/Places'
 import { MapTab } from './trip/MapTab'
 import { Stay, LodgingModal, TransportModal } from './trip/Stay'
@@ -112,6 +113,7 @@ export default function TripPage() {
       <div className="mt">
         {tab === 'overview' && <OverviewTab />}
         {tab === 'itinerary' && <Itinerary />}
+        {tab === 'activities' && <Activities />}
         {tab === 'places' && <Places />}
         {tab === 'map' && <MapTab />}
         {tab === 'stay' && <Stay />}

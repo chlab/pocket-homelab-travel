@@ -50,6 +50,8 @@ export interface Budget {
   top: Expense[]; firefly_count: number; days: number; days_elapsed: number; sources: Record<string, number>
 }
 export interface Overview {
+  activities: TripActivity[]
+  activity_fields: Record<string, string[]>
   overnights: Record<string, string>
   trip: Trip; places: Place[]; lodging: Lodging[]; transport: Transport[]; expenses: Expense[]; checklists: Checklist[]
   journal: JournalEntry[]; documents: Doc[]; budget: Budget
@@ -137,3 +139,24 @@ export const EXPENSE_ICONS: Record<string, string> = { transport: '🚗', lodgin
 export const STATUS_LABEL: Record<string, string> = { planning: 'Planning', booked: 'Booked', active: 'On the road', completed: 'Completed', cancelled: 'Cancelled' }
 export const PLACE_STATUS_LABEL: Record<string, string> = { idea: 'Idea', planned: 'Planned', booked: 'Booked', visited: 'Visited', skipped: 'Skipped' }
 export const WX_ICON = (code: number) => code === 0 ? '☀️' : code <= 2 ? '🌤' : code === 3 ? '☁️' : code <= 49 ? '🌫' : code <= 59 ? '🌦' : code <= 69 ? '🌧' : code <= 79 ? '🌨' : code <= 84 ? '🌦' : code <= 94 ? '🌨' : '⛈'
+
+export interface TripActivity {
+  id: number
+  name: string
+  category: string
+  description: string
+  region: string
+  min_days: number
+  max_days: number
+  best_months: number[]
+  favourite: boolean
+  booking: string
+  difficulty: string
+  links: string[]
+  last_verified: string
+  notes: string
+  metadata: Record<string, string>
+  place_ids: number[]
+  cover_version: number
+  credit: string
+}
