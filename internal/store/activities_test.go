@@ -12,7 +12,9 @@ func TestActivityUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.DB.Exec(`DROP TABLE related_activities; DROP VIEW activity_only; DROP TABLE activity_entries;
+	_, err = s.DB.Exec(`DROP TABLE plan_sources; DROP TABLE plans;
+ DELETE FROM schema_migrations WHERE name='0008_plans.sql';
+ DROP TABLE related_activities; DROP VIEW activity_only; DROP TABLE activity_entries;
  DELETE FROM schema_migrations WHERE name IN ('0006_activity_notes.sql','0007_activity_entries.sql');
  DROP TABLE activity_places; DROP TABLE activities; DROP INDEX places_trip_id_id;
  DELETE FROM schema_migrations WHERE name='0005_activities.sql';

@@ -132,3 +132,13 @@ For a local cover, include `cover` as a base64 string (JPEG, PNG or WebP, up to 
 The trip overview returns geographic visits in `places` and converted non-geographic rows in `activity_entries`. Combine the two for calendar views. Both use the same entry IDs, fields, photo ownership and existing day, status and reordering endpoints. The `entry_activities` object maps entry IDs to library IDs. A location may have an associated activity while remaining in Places.
 
 Activities expose read-only `related_ids` for former links to other converted activities. Editing library details leaves dated stage descriptions intact. Deleting an activity releases its entries as standalone visits, preserving their dates and photos.
+
+## Scheduled activities
+
+GET /trips/{tripID}/plans returns the overview's plans array. POST to that collection to create a visit. PUT a full plan including its current version to /trips/{tripID}/plans/{id}, or DELETE there with ?version=N. Mutations return the refreshed list. Changing an already booked visit requires explicit confirmation via confirm=true. Stale versions return 409.
+
+```json
+{"activity_id":1,"status":"tentative","start_date":"2021-05-31","end_date":"2021-06-01","start_time":"09:00","notes":"Meet at the trailhead","stages":[{"offset":0,"title":"Approach","description":"Walk in","overnight":"Lake","place_ids":[2],"routes":[3]}]}
+```
+
+Dates are inclusive trip-local days. Times use HH:MM. States are tentative, scheduled, booked, completed and cancelled. Stages are ordered by unique zero-based day offsets. Routes reference related activities in this trip. Sources are read-only links to converted itinerary rows.
