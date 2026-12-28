@@ -7,6 +7,9 @@ import (
 )
 
 type ActivityDetails struct {
+	From        string   `json:"window_start,omitempty"`
+	To          string   `json:"window_end,omitempty"`
+	Days        int      `json:"window_days,omitempty"`
 	Name        string   `json:"name"`
 	Category    string   `json:"category"`
 	Description string   `json:"description"`

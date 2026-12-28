@@ -146,3 +146,9 @@ Dates are inclusive trip-local days. Times use HH:MM. States are tentative, sche
 ## Reservations
 
 PUT /trips/{tripID}/reservations accepts the complete overview reservations object with version and items. Use the returned list for the next edit. A stale version returns 409. Dependencies are reservation IDs in the same list. Source timestamps use YYYY-MM-DDTHH:MM in the named IANA zone. The server derives UTC instants and rejects ambiguous or missing times. Markers use the booking provider's calendar day. Confirmation references are visible to trip members.
+
+## Flexible dates and alternative itineraries
+
+An activity can have window_start, window_end and window_days, or omit all three. A preference does not schedule a visit. POST a name, start_date, end_date and notes to /trips/{tripID}/branches. PUT the full record and revision to /branches/{id} within the same trip. DELETE with ?revision=N only works on empty alternatives. Each write returns all alternatives.
+
+Set branch_id on plans to the selected alternative or 0 for the main itinerary. Visits must fit inside their branch. The overview includes every option. Calendar selection is local to the viewing tab. A whole main visit that overlaps the alternative is suppressed for comparison. Held lodging and reservation records are shared. Selecting another option never cancels a booking.

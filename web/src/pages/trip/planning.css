@@ -31,3 +31,8 @@
 .activity-index>div { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); max-height:350px; overflow:auto }
 .activity-index article { display:flex; flex-direction:column; padding:12px; border-top:1px solid var(--border); gap:4px }
 .activity-index small { color:var(--muted) }
+.window-picks { padding:10px; background:var(--success-soft); border-radius:10px }
+.branch-compare { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr)); gap:14px; margin-top:14px }
+.branch-compare article { padding:14px; border:1px solid var(--border); border-radius:12px; overflow-wrap:anywhere }
+.branch-compare article>div { padding:12px; background:var(--surface-2); margin:10px 0; border-radius:9px; line-height:1.7 }
+.branch-compare .btn { margin-top:8px }

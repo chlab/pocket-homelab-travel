@@ -108,6 +108,10 @@ func (s *Server) handleActivities(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.ID = id
+	if !validWindow(&in.TripActivity, tripFrom(ctx).trip) {
+		writeErr(w, 400, "The preferred window must fit the duration and trip dates")
+		return
+	}
 	if msg := validateActivity(&in.TripActivity, in.Cover); msg != "" {
 		writeErr(w, 400, msg)
 		return

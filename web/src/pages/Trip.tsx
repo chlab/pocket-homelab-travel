@@ -11,6 +11,7 @@ import { savedAt, useOffline } from '../lib/offline'
 import { useApp } from '../lib/app-context'
 import { TripCtx, type EditKind } from './trip/ctx'
 import { OverviewTab } from './trip/Overview'
+import { forBranch } from './trip/Alternatives'
 import { Itinerary } from './trip/Itinerary'
 import { Reservations } from './trip/Reservations'
 import { Activities } from './trip/Activities'
@@ -85,10 +86,12 @@ export default function TripPage() {
   const go = useCallback((t: string) => navigate(`/trips/${id}/${t}`), [navigate, id])
   const edit = useCallback((kind: EditKind, item?: unknown, defaults?: Record<string, unknown>) => setEditing({ kind, item, defaults }), [])
 
+  const [branch,chooseBranch]=useState(0)
+  useEffect(()=>chooseBranch(0),[id])
   const state = useMemo(() => ov ? ({
-    ov, trip: ov.trip, canEdit: !offline && ov.trip.role !== 'viewer', isOwner: ov.trip.role === 'owner',
+    all:ov,ov:forBranch(ov,branch),branch,chooseBranch,trip: ov.trip, canEdit: !offline && ov.trip.role !== 'viewer', isOwner: ov.trip.role === 'owner',
     reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go,
-  }) : null, [ov, offline, reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go])
+  }) : null, [ov, branch, offline, reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go])
 
   // ?add=place|expense|lodging|transport|journal (the New menu, shortcuts, links) opens that form on this trip
   const addKind = params.get('add') as EditKind | null
@@ -125,11 +128,12 @@ export default function TripPage() {
             {last && <span className="small" title={'Last saved '+last}>Saved {last.split(', ').at(-1)}</span>}
             {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('place', null, {})}><Icon name="pin" size={15} />Place</button>}
             {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('expense', null, { kind: running || t.end_date < today ? 'actual' : 'planned' })}><Icon name="wallet" size={15} />Cost</button>}
-            <button type="button" className="btn glass" onClick={() => edit('trip', t)}><Icon name="edit" size={15} />Edit</button>
+            <button disabled={offline} type="button" className="btn glass" onClick={() => edit('trip', t)}><Icon name="edit" size={15} />Edit</button>
           </div>
         </div>
       </div>
       <div className="trip-tabs"><Tabs tabs={TABS} value={tab} onChange={go} /></div>
+      {branch!==0&&<div className="plan-warning row wrap"><b>{ov.branches.find(x=>x.id===branch)?.name}</b> · Alternative itinerary<span className="spacer"/><button className="btn sm" onClick={()=>chooseBranch(0)}>Return to main</button></div>}
       <div className="mt">
         {tab === 'overview' && <OverviewTab />}
         {tab === 'itinerary' && <Itinerary />}

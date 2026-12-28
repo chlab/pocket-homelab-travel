@@ -8,7 +8,8 @@ import { useTrip } from './ctx'
 import './planning.css'
 
 export function newPlan(a: TripActivity, date: string): Plan {
-  return { id:0, version:0, activity_id:a.id, start_date:date, end_date:addDays(date,Math.max(0,Math.ceil(a.min_days)-1)),
+  if(a.window_start&&a.window_end&&(date<a.window_start||addDays(date,(a.window_days||1)-1)>a.window_end))date=a.window_start
+  return { id:0, version:0, activity_id:a.id, start_date:date, end_date:addDays(date,Math.max(0,Math.ceil(a.window_days||a.min_days)-1)),
     start_time:'',end_time:'',status:'scheduled',notes:'',stages:[],sources:{} }
 }
 export function moving(p: Plan, start: string) {
@@ -24,14 +25,14 @@ export function sleeping(ov: Overview) {
   return {...nights,...ov.overnights}
 }
 export function PlanLinks({activity,open}: {activity:TripActivity;open:(p:Plan)=>void}) {
-  const {ov,trip,canEdit}=useTrip()
+  const {ov,trip,canEdit,branch}=useTrip()
   const plans=ov.plans.filter(p=>p.activity_id===activity.id)
   return <div className="plan-links">
     {plans.map(p=><div key={p.id} className="row wrap">
       <Link to={`/trips/${trip.id}/itinerary?date=${p.start_date}`}>{fmtRange(p.start_date,p.end_date)}</Link>
       <button className="btn sm" onClick={()=>open(p)}>{cap(p.status)} ›</button>
     </div>)}
-    {canEdit && <button className="btn sm primary" onClick={()=>open(newPlan(activity,trip.start_date))}>{plans.length?'Plan again':'Plan'}</button>}
+    {canEdit && <button className="btn sm primary" onClick={()=>open(newPlan(activity,ov.branches.find(b=>b.id===branch)?.start_date||trip.start_date))}>{plans.length?'Plan again':'Plan'}</button>}
   </div>
 }
 
@@ -41,10 +42,15 @@ export function Planner({day,open}:{day:string;open:(p:Plan)=>void}) {
   const [all,show]=useState(false)
   const available=ov.activities.filter(a=>(all||!livePlans(ov).some(p=>p.activity_id===a.id))&&
     [a.name,a.category,a.region,a.notes].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
+  const month=day.slice(0,7)
+  const matches=available.filter(a=>a.window_start&&a.window_end&&a.window_start.slice(0,7)<=month&&a.window_end.slice(0,7)>=month)
   if(!canEdit) return null
   return <Card title="Plan an activity" className="plan-drawer">
     <input value={q} onChange={e=>search(e.target.value)} placeholder="Find an activity…" aria-label="Find an activity"/>
     <label className="small"><input type="checkbox" checked={all} onChange={e=>show(e.target.checked)}/> Include planned activities</label>
+    {!!matches.length&&<div className="window-picks"><b>Flexible this month</b>
+      {matches.map(a=><button className="detail-line" key={a.id} onClick={()=>open(newPlan(a,day))}><span>{a.name}<small>{fmtRange(a.window_start!,a.window_end!)} · {a.window_days} days</small></span>＋</button>)}
+    </div>}
     <div className="plan-options">
       {!available.length && <p className="muted">No matching activities</p>}
       {available.map(a=><button key={a.id} className="detail-line" draggable onDragStart={e=>e.dataTransfer.setData('application/x-activity',String(a.id))} onClick={()=>open(newPlan(a,day))}>
@@ -57,9 +63,9 @@ export function Planner({day,open}:{day:string;open:(p:Plan)=>void}) {
 
 type EditorProps = { initial:Plan; close:()=>void; saved?:(d:string)=>void }
 export function PlanEditor({initial,close,saved}:EditorProps) {
-  const {ov,trip,canEdit,patch,reload}=useTrip()
+  const {ov,trip,canEdit,patch,reload,branch,chooseBranch,all}=useTrip()
   const {toast}=useToast()
-  const [p,set]=useState(initial)
+  const [p,set]=useState<Plan>(()=>({...initial,branch_id:initial.branch_id??(ov.branches.some(b=>b.id===branch&&b.start_date<=initial.start_date&&b.end_date>=initial.start_date)?branch:0)}))
   const [busy,working]=useState(false)
   const [error,fail]=useState('')
   const [confirmed,confirm]=useState(false)
@@ -67,7 +73,7 @@ export function PlanEditor({initial,close,saved}:EditorProps) {
   const update=(values:Partial<Plan>)=>set(x=>({...x,...values}))
   const activity=ov.activities.find(a=>a.id===p.activity_id)!
   const dates=p.start_date&&p.end_date?dateRange(p.start_date,p.end_date):[]
-  const overlaps=livePlans(ov).filter(o=>o.id!==p.id && o.start_date<=p.end_date && p.start_date<=o.end_date)
+  const overlaps=livePlans(all).filter(o=>o.branch_id===p.branch_id && o.id!==p.id && o.start_date<=p.end_date && p.start_date<=o.end_date)
   const invalid=p.stages.some(s=>s.offset>=dates.length)||Object.values(p.sources).some(n=>n>=dates.length)
   const locked=initial.id>0&&initial.status==='booked'&&!confirmed
   function stage(offset:number,v:Partial<PlanStage>) {
@@ -85,6 +91,7 @@ export function PlanEditor({initial,close,saved}:EditorProps) {
       patch({plans})
       if(Object.keys(initial.sources).length)await reload()
       toast(removing?'Plan removed. Activity kept.':'Plan saved')
+      if(!removing)chooseBranch(p.branch_id||0)
       saved?.(removing?initial.start_date:p.start_date)
       close()
     }catch(e){fail((e as Error).message)}
@@ -101,6 +108,10 @@ export function PlanEditor({initial,close,saved}:EditorProps) {
       {removing && <div className="callout">Remove this visit and its stages from the calendar? The library activity stays.</div>}
       {initial.status==='booked' && canEdit && <label><input type="checkbox" checked={confirmed} onChange={e=>confirm(e.target.checked)}/> I intend to change this booked visit</label>}
       <fieldset disabled={!canEdit||busy||removing} className="plan-fields">
+        {!!ov.branches.length&&<Field className="act-wide" label="Itinerary option"><select value={p.branch_id} onChange={e=>update({branch_id:Number(e.target.value)})}>
+          <option value={0}>Main itinerary</option>{ov.branches.map(b=><option key={b.id} value={b.id}>{b.name} · {fmtRange(b.start_date,b.end_date)}</option>)}
+        </select></Field>}
+        {activity.window_start&&activity.window_end&&<small className="act-wide">Preferred · {fmtRange(activity.window_start,activity.window_end)} · {activity.window_days} days</small>}
         <Field label="Start date"><input type="date" required min={trip.start_date} max={trip.end_date} value={p.start_date} onChange={e=>set(moving(p,e.target.value))}/></Field>
         <Field label="End date"><input type="date" required min={p.start_date||trip.start_date} max={trip.end_date} value={p.end_date} onChange={e=>update({end_date:e.target.value})}/></Field>
         <Field label="Start time"><input type="time" value={p.start_time} onChange={e=>update({start_time:e.target.value})}/></Field>

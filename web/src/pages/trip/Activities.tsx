@@ -134,6 +134,7 @@ export function Activities() {
             <strong>{a.name}</strong>
             {planned(a) && <small className="badge">{planned(a)}</small>}
             <span>{[duration(a),cap(a.difficulty)].filter(Boolean).join(' · ')}</span>
+            {a.window_start && a.window_end && <small>Flexible · {fmtDate(a.window_start,false)} – {fmtDate(a.window_end,false)}</small>}
             <small>{[a.best_months.map(m=>months[m-1]).join(' '),a.booking==='required' && 'Booking required'].filter(Boolean).join(' · ')}</small>
           </span>
         </button>
@@ -211,6 +212,16 @@ function Editor({initial,busy,cancel,save}: {
       <Field label="Minimum days"><input type="number" min="0" step="any" placeholder="e.g. 0.5" value={a.min_days || ''} onChange={e=>update({min_days:Number(e.target.value)})}/></Field>
       <Field label="Maximum days"><input type="number" min={a.min_days} step="any" placeholder="Same as minimum" value={a.max_days || ''} onChange={e=>update({max_days:Number(e.target.value)})}/></Field>
       <div className="act-wide">Best months<div className="act-months">{months.map((m,i)=><button type="button" className="btn" key={m} aria-pressed={a.best_months.includes(i+1)} onClick={()=>update({best_months:toggle(a.best_months,i+1)})}>{m}</button>)}</div></div>
+      <details className="act-wide plan-day" open={!!initial.window_start}>
+        <summary>Preferred dates · optional</summary>
+        <div className="plan-fields">
+          <Field label="Earliest start"><input type="date" min={ov.trip.start_date} max={ov.trip.end_date} value={a.window_start||''} onChange={e=>update({window_start:e.target.value,window_days:a.window_days||Math.max(1,Math.ceil(a.min_days))})}/></Field>
+          <Field label="Latest finish"><input type="date" min={a.window_start||ov.trip.start_date} max={ov.trip.end_date} value={a.window_end||''} onChange={e=>update({window_end:e.target.value})}/></Field>
+          <Field label="Preferred duration in days"><input type="number" min={1} value={a.window_days||''} onChange={e=>update({window_days:Number(e.target.value)})}/></Field>
+          <button type="button" className="btn" onClick={()=>update({window_start:'',window_end:'',window_days:0})}>Clear window</button>
+          <small className="act-wide">A window suggests dates without adding a visit to your calendar.</small>
+        </div>
+      </details>
       <Field label="Reservations"><Choice options={booking} label="Unknown" value={a.booking} change={booking=>update({booking})}/></Field>
       <Field label="Last verified"><input type="date" value={a.last_verified} onChange={e=>update({last_verified:e.target.value})}/></Field>
       <Field className="act-wide" label="Description"><textarea value={a.description} onChange={e=>update({description:e.target.value})}/></Field>

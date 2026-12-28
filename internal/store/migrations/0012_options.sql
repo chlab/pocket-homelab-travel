@@ -1,0 +1,12 @@
+CREATE TABLE branches (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+ name TEXT NOT NULL,
+ start_date TEXT NOT NULL,
+ end_date TEXT NOT NULL,
+ notes TEXT NOT NULL DEFAULT '',
+ revision INTEGER NOT NULL DEFAULT 1,
+ UNIQUE(trip_id,id)
+);
+ALTER TABLE plans ADD COLUMN branch_id INTEGER REFERENCES branches(id) ON DELETE CASCADE;
+CREATE INDEX plan_branches ON plans(trip_id,branch_id);

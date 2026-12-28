@@ -54,6 +54,7 @@ export interface Overview {
   entry_activities: Record<number, number>
   reservations: ReservationList
   plans: Plan[]
+  branches: Branch[]
   activities: TripActivity[]
   activity_categories: string[]
   overnights: Record<string, string>
@@ -145,6 +146,9 @@ export const PLACE_STATUS_LABEL: Record<string, string> = { idea: 'Idea', planne
 export const WX_ICON = (code: number) => code === 0 ? '☀️' : code <= 2 ? '🌤' : code === 3 ? '☁️' : code <= 49 ? '🌫' : code <= 59 ? '🌦' : code <= 69 ? '🌧' : code <= 79 ? '🌨' : code <= 84 ? '🌦' : code <= 94 ? '🌨' : '⛈'
 
 export interface TripActivity {
+  window_start?:string
+  window_end?:string
+  window_days?:number
   id: number
   name: string
   category: string
@@ -173,7 +177,9 @@ export interface PlanStage {
   place_ids: number[]
   routes: number[]
 }
+export interface Branch { id:number; revision:number; name:string; start_date:string; end_date:string; notes:string }
 export interface Plan {
+  branch_id?:number
   id: number
   version: number
   activity_id: number

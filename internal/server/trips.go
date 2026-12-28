@@ -491,6 +491,11 @@ func (s *Server) handleTripOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.attachPhotos(ctx, t.ID, places)
+	branches, err := s.store.Branches(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "alternatives")
+		return
+	}
 	reservations, err := s.store.Reservations(ctx, t.ID)
 	if err != nil {
 		s.fail(w, err, "reservations")
@@ -548,7 +553,7 @@ func (s *Server) handleTripOverview(w http.ResponseWriter, r *http.Request) {
 	// Freshness of the cost sync.
 	_, syncedAt, _ := s.store.CacheGet(ctx, cacheKey(t.ID, "firefly-synced"))
 	writeJSON(w, http.StatusOK, map[string]any{
-		"reservations": reservations, "plans": plans, "activity_entries": entries, "entry_activities": owners,
+		"branches": branches, "reservations": reservations, "plans": plans, "activity_entries": entries, "entry_activities": owners,
 		"trip": t, "activities": activities, "activity_categories": activityCategories, "overnights": overnights, "places": places, "lodging": lodging, "transport": transport, "expenses": expenses,
 		"checklists": lists, "journal": journal, "documents": docs, "budget": budget,
 		"integrations": map[string]any{
