@@ -3,16 +3,18 @@ import { api, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
 import type { Checklist, ChecklistItem } from '../../lib/types'
 import { cap } from '../../lib/format'
-import { Card, Confirm, Empty, Field, Modal, Segmented, useToast } from '../../components/ui'
+import { Card, Confirm, Empty, Field, MenuButton, type MenuItem, Modal, Segmented, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { Select } from '../../components/Select'
 import { useTrip } from './ctx'
+
+type ListField = 'name' | 'tags'
 
 export function Checklists() {
   const { ov, trip, canEdit, patch } = useTrip()
   const { toast } = useToast()
   const [filter, setFilter] = useState('')
-  const [editingTags, editTags] = useState<Checklist>()
+  const [editing, edit] = useState<{ list: Checklist; field: ListField }>()
   const tags = new Map<string, string>()
   for (const list of ov.checklists) {
     for (const tag of list.tags ?? []) tags.set(tag.toLowerCase(), tag)
@@ -59,13 +61,13 @@ export function Checklists() {
         {[...tags].sort((a, b) => a[0].localeCompare(b[0])).map(([key, label]) =>
           <button key={key} aria-pressed={key === active} onClick={() => setFilter(key)}>{label}</button>)}
       </div>}
-      {editingTags && <TagEditor list={editingTags} close={() => editTags(undefined)} saved={values => {
-        update(ov.checklists.map(c => c.id === editingTags.id ? { ...c, tags: values } : c))
-        editTags(undefined)
+      {editing && <ListEditor {...editing} close={() => edit(undefined)} saved={changes => {
+        update(ov.checklists.map(c => c.id === editing.list.id ? { ...c, ...changes } : c))
+        edit(undefined)
       }} />}
       {ov.checklists.length === 0 ? <Empty icon="checklist" title="No checklists">Start from a template: beach, city, hiking, winter…</Empty> : (
         <div className="overview-grid checklist-grid">
-          {visible.map(c => <ListCard key={c.id} onTags={() => editTags(c)} c={c} canEdit={canEdit} onToggle={it => toggle(c, it)} onAdd={t => add(c, t)} onRemove={it => remove(c, it)} onRename={(it, t) => rename(c, it, t)} onClearDone={() => clearDone(c)} onReset={() => resetAll(c)} onDelete={() => setDel(c)} />)}
+          {visible.map(c => <ListCard key={c.id} onEdit={field => edit({ list: c, field })} c={c} canEdit={canEdit} onToggle={it => toggle(c, it)} onAdd={t => add(c, t)} onRemove={it => remove(c, it)} onRename={(it, t) => rename(c, it, t)} onClearDone={() => clearDone(c)} onReset={() => resetAll(c)} onDelete={() => setDel(c)} />)}
         </div>
       )}
       {adding && <NewListModal tripId={trip.id} onClose={() => setAdding(false)} onSaved={c => { setAdding(false); setFilter(''); update([...ov.checklists, c]) }} />}
@@ -74,7 +76,7 @@ export function Checklists() {
   )
 }
 
-function ListCard({ c, onTags, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; onTags: () => void; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
+function ListCard({ c, onEdit, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; onEdit: (field: ListField) => void; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
   const { user } = useApp()
   const storageKey = ['trip-list', user?.id, c.trip_id, c.id, c.created_at].join(':')
   const [collapsed, collapse] = useState(() => {
@@ -91,23 +93,29 @@ function ListCard({ c, onTags, canEdit, onToggle, onAdd, onRemove, onRename, onC
   const [hideDone, setHideDone] = useState(false)
   const done = c.items.filter(i => i.done).length
   const items = hideDone ? c.items.filter(i => !i.done) : c.items
+  const actions: MenuItem[] = [
+    { label: 'Edit', icon: 'edit', onSelect: () => onEdit('name') },
+    { label: 'Edit tags', icon: 'tag', onSelect: () => onEdit('tags') },
+    { label: hideDone ? 'Show ticked' : 'Hide ticked', icon: hideDone ? 'eye-off' : 'eye', onSelect: () => setHideDone(h => !h) },
+  ]
+  if (done > 0) {
+    actions.push(
+      { label: 'Untick all', icon: 'undo', onSelect: onReset },
+      { label: 'Remove ticked', icon: 'check-circle', onSelect: onClearDone, danger: true },
+    )
+  }
+  actions.push('sep', { label: 'Delete list', icon: 'trash', onSelect: onDelete, danger: true })
   return (
     <Card className={collapsed ? 'list-folded' : ''} title={
       <button className="list-heading" title={c.name} type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
         <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={16} />
         <span className="list-name">{c.name}</span>
       </button>
-    } sub={c.tags?.join(' · ')} actions={canEdit && <>
-      <button className="btn ghost icon-only xs" title="Edit tags" aria-label={'Edit tags for ' + c.name} onClick={onTags}><Icon name="tag" size={15} /></button>
-      {!collapsed && <>
-        <button type="button" className={`btn ghost icon-only xs ${hideDone ? 'active' : ''}`} onClick={() => setHideDone(h => !h)} title={hideDone ? 'Show ticked' : 'Hide ticked'} aria-label={hideDone ? 'Show ticked' : 'Hide ticked'} aria-pressed={hideDone}><Icon name={hideDone ? 'eye-off' : 'eye'} size={15} /></button>
-        {done > 0 && <>
-          <button type="button" className="btn ghost icon-only xs" onClick={onReset} title="Untick all" aria-label="Untick all"><Icon name="undo" size={15} /></button>
-          <button type="button" className="btn ghost icon-only xs" onClick={onClearDone} title="Remove ticked" aria-label="Remove ticked"><Icon name="check-circle" size={15} /></button>
-        </>}
-        <button type="button" className="btn ghost icon-only xs danger-text" onClick={onDelete} title="Delete list" aria-label="Delete list"><Icon name="trash" size={15} /></button>
-      </>}
-    </>}>
+    } sub={c.tags?.join(' · ')} actions={canEdit &&
+      <MenuButton label={'More options for ' + c.name} className="btn ghost icon-only sm" align="right" width={190} items={actions}>
+        <Icon name="more" size={18} />
+      </MenuButton>
+    }>
       {!collapsed && <>
       {c.items.length > 0 && <div className="bar lg mb-sm"><span className="fill" style={{ width: `${done / c.items.length * 100}%`, background: done === c.items.length ? 'var(--success)' : undefined }} /></div>}
       {items.length === 0 && <p className="muted small">{c.items.length ? 'All done 🎉' : 'Empty — add items below, one per line.'}</p>}
@@ -146,23 +154,37 @@ function TagField({ value, change }: { value: string; change: (s: string) => voi
   </>
 }
 
-function TagEditor({ list, close, saved }: { list: Checklist; close: () => void; saved: (tags: string[]) => void }) {
-  const [value, change] = useState((list.tags ?? []).join(', '))
+function ListEditor({ list, field, close, saved }: {
+  list: Checklist; field: ListField; close: () => void
+  saved: (changes: Pick<Checklist, 'name'> | Pick<Checklist, 'tags'>) => void
+}) {
+  const rename = field === 'name'
+  const [value, change] = useState(rename ? list.name : (list.tags ?? []).join(', '))
   const [busy, setBusy] = useState(false)
   const { toast } = useToast()
   async function save(e: React.FormEvent) {
     e.preventDefault()
+    if (busy || (rename && !value.trim())) return
+    const url = V1 + '/trips/' + list.trip_id + '/checklists/' + list.id
     setBusy(true)
     try {
-      saved(await api.put<string[]>(V1 + '/trips/' + list.trip_id + '/checklists/' + list.id + '/tags', { tags: value.split(',') }))
+      if (rename) {
+        const name = value.trim()
+        await api.put(url, { name, kind: list.kind })
+        saved({ name })
+      } else {
+        saved({ tags: await api.put<string[]>(url + '/tags', { tags: value.split(',') }) })
+      }
     } catch (e) { toast((e as Error).message, 'err'); setBusy(false) }
   }
-  return <Modal title={list.name} onClose={close} size="sm">
+  return <Modal title={rename ? 'Edit checklist' : list.name} onClose={close} size="sm">
     <form className="grid" style={{ gap: 12 }} onSubmit={save}>
-      <TagField value={value} change={change} />
+      {rename
+        ? <Field label="List name"><input required autoFocus autoComplete="off" value={value} onChange={e => change(e.target.value)} /></Field>
+        : <TagField value={value} change={change} />}
       <div className="form-actions">
         <button type="button" className="btn" onClick={close}>Cancel</button>
-        <button className="btn primary" disabled={busy}>Save tags</button>
+        <button className="btn primary" disabled={busy || (rename && !value.trim())}>{rename ? 'Save' : 'Save tags'}</button>
       </div>
     </form>
   </Modal>
