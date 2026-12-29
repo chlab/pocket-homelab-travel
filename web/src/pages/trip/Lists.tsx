@@ -64,7 +64,7 @@ export function Checklists() {
         editTags(undefined)
       }} />}
       {ov.checklists.length === 0 ? <Empty icon="checklist" title="No checklists">Start from a template: beach, city, hiking, winter…</Empty> : (
-        <div className="overview-grid">
+        <div className="overview-grid checklist-grid">
           {visible.map(c => <ListCard key={c.id} onTags={() => editTags(c)} c={c} canEdit={canEdit} onToggle={it => toggle(c, it)} onAdd={t => add(c, t)} onRemove={it => remove(c, it)} onRename={(it, t) => rename(c, it, t)} onClearDone={() => clearDone(c)} onReset={() => resetAll(c)} onDelete={() => setDel(c)} />)}
         </div>
       )}
@@ -93,13 +93,16 @@ function ListCard({ c, onTags, canEdit, onToggle, onAdd, onRemove, onRename, onC
   const items = hideDone ? c.items.filter(i => !i.done) : c.items
   return (
     <Card className={collapsed ? 'list-folded' : ''} title={
-      <button className="list-heading" type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
+      <button className="list-heading" title={c.name} type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
         <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={16} />
-        {c.name} <span className="progress">{done}/{c.items.length}</span>
+        <span className="list-name">{c.name}</span> <span className="progress">{done}/{c.items.length}</span>
       </button>
-    } sub={c.tags?.length ? c.tags.join(' · ') : undefined} actions={canEdit && <>
-      <button className="btn ghost sm" title="Edit tags" aria-label={'Edit tags for ' + c.name} onClick={onTags}><Icon name="tag" size={14} />Tags</button>
+    } actions={(canEdit || !!c.tags?.length) && <>
+      <span className="list-labels muted small">{c.tags?.join(' · ')}</span>
+      {canEdit && <>
+      <button className="btn ghost icon-only sm" title="Edit tags" aria-label={'Edit tags for ' + c.name} onClick={onTags}><Icon name="tag" size={15} /></button>
       {!collapsed && <span className="row"><button type="button" className={`btn ghost icon-only sm ${hideDone ? 'active' : ''}`} onClick={() => setHideDone(h => !h)} title={hideDone ? 'Show ticked' : 'Hide ticked'} aria-label={hideDone ? 'Show ticked' : 'Hide ticked'} aria-pressed={hideDone}><Icon name={hideDone ? 'eye-off' : 'eye'} size={15} /></button>{done > 0 && <button type="button" className="btn ghost icon-only sm" onClick={onReset} title="Untick all" aria-label="Untick all"><Icon name="undo" size={15} /></button>}{done > 0 && <button type="button" className="btn ghost icon-only sm" onClick={onClearDone} title="Remove ticked" aria-label="Remove ticked"><Icon name="check-circle" size={15} /></button>}<button type="button" className="btn ghost icon-only sm danger-text" onClick={onDelete} title="Delete list" aria-label="Delete list"><Icon name="trash" size={15} /></button></span>}
+      </>}
     </>}>
       {!collapsed && <>
       {c.items.length > 0 && <div className="bar lg mb-sm"><span className="fill" style={{ width: `${done / c.items.length * 100}%`, background: done === c.items.length ? 'var(--success)' : undefined }} /></div>}
