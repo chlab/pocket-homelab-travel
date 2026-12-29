@@ -49,7 +49,12 @@ export function Notes() {
     {!note ? <Empty icon="edit" title="No notes yet">Keep route ideas, comparisons and travel tips here. Notes support Markdown.</Empty> :
       <div className="trip-notes">
         <nav aria-label="Trip notes">
-          {notes.map(n => <button key={n.id} aria-current={n.id === note.id} onClick={() => select(n.id)}>{n.title}</button>)}
+          {notes.map(n => (
+            <button type="button" key={n.id} aria-current={n.id === note.id} onClick={() => select(n.id)}>
+              <Icon name="file" size={16} />
+              <span>{n.title}</span>
+            </button>
+          ))}
         </nav>
         <Card title={note.title} actions={canEdit && <>
           <button className="btn sm" onClick={() => edit(note)}><Icon name="edit" size={14} />Edit</button>
