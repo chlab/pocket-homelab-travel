@@ -403,6 +403,11 @@ func (s *Server) Router() http.Handler {
 				r.Post("/money/sync", s.handleMoneySync)
 				r.Post("/firefly/sync", s.handleMoneySync) // before v0.6.0
 
+				r.Get("/notes", s.handleNotes)
+				r.Post("/notes", s.handleNotes)
+				r.Put("/notes/{id}", s.handleNotes)
+				r.Delete("/notes/{id}", s.handleNotes)
+				r.Put("/checklists/{id}/tags", s.handleChecklistTags)
 				r.Get("/checklists", s.handleListChecklists)
 				r.Post("/checklists", s.handleCreateChecklist)
 				r.Put("/checklists/{id}", s.handleUpdateChecklist)

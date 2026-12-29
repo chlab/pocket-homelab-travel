@@ -19,6 +19,7 @@ import { Places, PlaceModal } from './trip/Places'
 import { MapTab } from './trip/MapTab'
 import { Stay, LodgingModal, TransportModal } from './trip/Stay'
 import { BudgetTab, ExpenseModal } from './trip/Budget'
+import { Notes } from './trip/Notes'
 import { Checklists } from './trip/Lists'
 import { Journal, JournalModal } from './trip/Journal'
 import { Photos } from './trip/Photos'
@@ -143,7 +144,8 @@ export default function TripPage() {
         {tab === 'map' && <MapTab />}
         {tab === 'stay' && <Stay />}
         {tab === 'budget' && <BudgetTab />}
-        {tab === 'lists' && <Checklists />}
+        {tab === 'lists' && <Checklists key={t.id} />}
+        {tab === 'notes' && <Notes key={t.id} />}
         {tab === 'journal' && <Journal />}
         {tab === 'photos' && <Photos />}
         {tab === 'documents' && <Documents />}

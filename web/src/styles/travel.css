@@ -418,3 +418,41 @@ html, body { overflow-x: hidden; }
   input::-webkit-date-and-time-value { text-align: left; }
 }
 .hero .hero-body > .row { flex-wrap: wrap; }
+
+/* Trip notes */
+.trip-notes { display:grid; grid-template-columns:minmax(160px, 23%) minmax(0,1fr); gap:20px; align-items:start; overflow-wrap:anywhere; }
+.trip-notes nav { display:grid; gap:4px; }
+.trip-notes nav button { padding:10px 12px; text-align:left; border-radius:9px; color:var(--text-2); }
+.trip-notes nav button:hover { background:var(--hover); }
+.trip-notes nav button[aria-current=true] { background:var(--accent-soft); color:var(--accent-ink); font-weight:600; }
+.trip-notes .card-head h2 { font-size:20px; }
+textarea.note-source { font:14px/1.6 ui-monospace,monospace; resize:vertical; }
+.trip-markdown { min-width:0; overflow:auto; overflow-wrap:anywhere; line-height:1.65; }
+.trip-markdown :is(h1,h2,h3,h4) { margin:1.2em 0 .45em; line-height:1.25; }
+.trip-markdown :is(p,ul,ol,pre,blockquote,table) { margin:0 0 1em; }
+.trip-markdown > :first-child { margin-top:0; }
+.trip-markdown :is(ul,ol) { padding-left:1.6em; }
+.trip-markdown ul { list-style:disc; }
+.trip-markdown ol { list-style:decimal; }
+.trip-markdown :is(code,pre) { background:var(--surface-2); border-radius:5px; padding:.15em .3em; }
+.trip-markdown pre { overflow:auto; padding:12px; }
+.trip-markdown blockquote { padding-left:14px; border-left:3px solid var(--accent); color:var(--text-2); }
+.trip-markdown table { border-collapse:collapse; }
+.trip-markdown :is(th,td) { padding:7px 12px; border:1px solid var(--border); }
+.trip-markdown th { background:var(--surface-2); }
+.trip-markdown a { color:var(--accent-ink); text-decoration:underline; }
+@media (max-width:700px) {
+  .trip-notes { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .trip-notes nav { display:flex; overflow:auto; white-space:nowrap; }
+}
+
+/* Checklist filters and per-list disclosure */
+.list-pills { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+.list-pills button { border:1px solid var(--border); border-radius:999px; color:var(--text-2); padding:5px 13px; background:var(--surface); font-size:13px; overflow-wrap:anywhere; }
+.list-pills button:hover { background:var(--hover); }
+.list-pills button[aria-pressed=true] { color:var(--accent-ink); border-color:var(--accent); background:var(--accent-soft); }
+.list-heading { display:flex; align-items:center; gap:7px; text-align:left; font:inherit; color:inherit; overflow-wrap:anywhere; }
+.list-heading .icon { flex-shrink:0; color:var(--muted); }
+.list-heading:hover { color:var(--accent-ink); }
+.list-folded .card-body { display:none; }
+.list-folded .card-head { padding-bottom:14px; }

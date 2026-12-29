@@ -1,0 +1,9 @@
+ALTER TABLE checklists ADD COLUMN tags TEXT NOT NULL DEFAULT '[]';
+CREATE TABLE trip_notes (
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+ title TEXT NOT NULL,
+ body TEXT NOT NULL,
+ revision INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX trip_notes_trip ON trip_notes(trip_id, id);

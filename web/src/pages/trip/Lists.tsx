@@ -11,6 +11,14 @@ import { useTrip } from './ctx'
 export function Checklists() {
   const { ov, trip, canEdit, patch } = useTrip()
   const { toast } = useToast()
+  const [filter, setFilter] = useState('')
+  const [editingTags, editTags] = useState<Checklist>()
+  const tags = new Map<string, string>()
+  for (const list of ov.checklists) {
+    for (const tag of list.tags ?? []) tags.set(tag.toLowerCase(), tag)
+  }
+  const active = tags.has(filter) ? filter : ''
+  const visible = ov.checklists.filter(c => !active || c.tags?.some(tag => tag.toLowerCase() === active))
   const [adding, setAdding] = useState(false)
   const [del, setDel] = useState<Checklist | null>(null)
   const base = `${V1}/trips/${trip.id}/checklists`
@@ -42,28 +50,58 @@ export function Checklists() {
     for (const it of c.items.filter(i => i.done)) await api.put(`${base}/items/${it.id}`, { done: false }).catch(() => {})
   }
   const deleteList = async () => { if (!del) return; try { await api.del(`${base}/${del.id}`); update(ov.checklists.filter(l => l.id !== del.id)); setDel(null) } catch (e) { toast((e as Error).message, 'err') } }
-  const total = ov.checklists.reduce((n, c) => n + c.items.length, 0), done = ov.checklists.reduce((n, c) => n + c.items.filter(i => i.done).length, 0)
+  const total = visible.reduce((n, c) => n + c.items.length, 0), done = visible.reduce((n, c) => n + c.items.filter(i => i.done).length, 0)
   return (
     <>
       <div className="toolbar"><span className="muted">{total ? `${done} of ${total} done · ${Math.round(done / total * 100)}%` : 'Packing lists, to-dos before leaving, shopping — anything with a tick box.'}</span><span className="spacer" />{canEdit && <button type="button" className="btn primary sm" onClick={() => setAdding(true)}><Icon name="plus" size={14} />List</button>}</div>
+      {tags.size > 0 && <div className="list-pills" role="group" aria-label="Filter by tag">
+        <button aria-pressed={!active} onClick={() => setFilter('')}>All</button>
+        {[...tags].sort((a, b) => a[0].localeCompare(b[0])).map(([key, label]) =>
+          <button key={key} aria-pressed={key === active} onClick={() => setFilter(key)}>{label}</button>)}
+      </div>}
+      {editingTags && <TagEditor list={editingTags} close={() => editTags(undefined)} saved={values => {
+        update(ov.checklists.map(c => c.id === editingTags.id ? { ...c, tags: values } : c))
+        editTags(undefined)
+      }} />}
       {ov.checklists.length === 0 ? <Empty icon="checklist" title="No checklists">Start from a template: beach, city, hiking, winter…</Empty> : (
         <div className="overview-grid">
-          {ov.checklists.map(c => <ListCard key={c.id} c={c} canEdit={canEdit} onToggle={it => toggle(c, it)} onAdd={t => add(c, t)} onRemove={it => remove(c, it)} onRename={(it, t) => rename(c, it, t)} onClearDone={() => clearDone(c)} onReset={() => resetAll(c)} onDelete={() => setDel(c)} />)}
+          {visible.map(c => <ListCard key={c.id} onTags={() => editTags(c)} c={c} canEdit={canEdit} onToggle={it => toggle(c, it)} onAdd={t => add(c, t)} onRemove={it => remove(c, it)} onRename={(it, t) => rename(c, it, t)} onClearDone={() => clearDone(c)} onReset={() => resetAll(c)} onDelete={() => setDel(c)} />)}
         </div>
       )}
-      {adding && <NewListModal tripId={trip.id} onClose={() => setAdding(false)} onSaved={c => { setAdding(false); update([...ov.checklists, c]) }} />}
+      {adding && <NewListModal tripId={trip.id} onClose={() => setAdding(false)} onSaved={c => { setAdding(false); setFilter(''); update([...ov.checklists, c]) }} />}
       {del && <Confirm title={`Delete “${del.name}”?`} message="The list and all its items are removed." onCancel={() => setDel(null)} onConfirm={deleteList} />}
     </>
   )
 }
 
-function ListCard({ c, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
+function ListCard({ c, onTags, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone, onReset, onDelete }: { c: Checklist; onTags: () => void; canEdit: boolean; onToggle: (i: ChecklistItem) => void; onAdd: (t: string) => void; onRemove: (i: ChecklistItem) => void; onRename: (i: ChecklistItem, t: string) => void; onClearDone: () => void; onReset: () => void; onDelete: () => void }) {
+  const { user } = useApp()
+  const storageKey = ['trip-list', user?.id, c.trip_id, c.id, c.created_at].join(':')
+  const [collapsed, collapse] = useState(() => {
+    try { return localStorage.getItem(storageKey) === '1' } catch { return false }
+  })
+  function toggleCollapsed() {
+    collapse(!collapsed)
+    try {
+      if (collapsed) localStorage.removeItem(storageKey)
+      else localStorage.setItem(storageKey, '1')
+    } catch { /* Storage may be disabled in private browsing. */ }
+  }
   const [text, setText] = useState('')
   const [hideDone, setHideDone] = useState(false)
   const done = c.items.filter(i => i.done).length
   const items = hideDone ? c.items.filter(i => !i.done) : c.items
   return (
-    <Card title={<><Icon name={c.kind === 'packing' ? 'luggage' : c.kind === 'shopping' ? 'tag' : 'checklist'} size={16} />{c.name} <span className="progress">{done}/{c.items.length}</span></>} actions={canEdit && <span className="row"><button type="button" className={`btn ghost icon-only sm ${hideDone ? 'active' : ''}`} onClick={() => setHideDone(h => !h)} title={hideDone ? 'Show ticked' : 'Hide ticked'} aria-label={hideDone ? 'Show ticked' : 'Hide ticked'} aria-pressed={hideDone}><Icon name={hideDone ? 'eye-off' : 'eye'} size={15} /></button>{done > 0 && <button type="button" className="btn ghost icon-only sm" onClick={onReset} title="Untick all" aria-label="Untick all"><Icon name="undo" size={15} /></button>}{done > 0 && <button type="button" className="btn ghost icon-only sm" onClick={onClearDone} title="Remove ticked" aria-label="Remove ticked"><Icon name="check-circle" size={15} /></button>}<button type="button" className="btn ghost icon-only sm danger-text" onClick={onDelete} title="Delete list" aria-label="Delete list"><Icon name="trash" size={15} /></button></span>}>
+    <Card className={collapsed ? 'list-folded' : ''} title={
+      <button className="list-heading" type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
+        <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={16} />
+        {c.name} <span className="progress">{done}/{c.items.length}</span>
+      </button>
+    } sub={c.tags?.length ? c.tags.join(' · ') : undefined} actions={canEdit && <>
+      <button className="btn ghost sm" title="Edit tags" aria-label={'Edit tags for ' + c.name} onClick={onTags}><Icon name="tag" size={14} />Tags</button>
+      {!collapsed && <span className="row"><button type="button" className={`btn ghost icon-only sm ${hideDone ? 'active' : ''}`} onClick={() => setHideDone(h => !h)} title={hideDone ? 'Show ticked' : 'Hide ticked'} aria-label={hideDone ? 'Show ticked' : 'Hide ticked'} aria-pressed={hideDone}><Icon name={hideDone ? 'eye-off' : 'eye'} size={15} /></button>{done > 0 && <button type="button" className="btn ghost icon-only sm" onClick={onReset} title="Untick all" aria-label="Untick all"><Icon name="undo" size={15} /></button>}{done > 0 && <button type="button" className="btn ghost icon-only sm" onClick={onClearDone} title="Remove ticked" aria-label="Remove ticked"><Icon name="check-circle" size={15} /></button>}<button type="button" className="btn ghost icon-only sm danger-text" onClick={onDelete} title="Delete list" aria-label="Delete list"><Icon name="trash" size={15} /></button></span>}
+    </>}>
+      {!collapsed && <>
       {c.items.length > 0 && <div className="bar lg mb-sm"><span className="fill" style={{ width: `${done / c.items.length * 100}%`, background: done === c.items.length ? 'var(--success)' : undefined }} /></div>}
       {items.length === 0 && <p className="muted small">{c.items.length ? 'All done 🎉' : 'Empty — add items below, one per line.'}</p>}
       {items.map(it => (
@@ -74,26 +112,72 @@ function ListCard({ c, canEdit, onToggle, onAdd, onRemove, onRename, onClearDone
         </div>
       ))}
       {canEdit && <form className="row mt-sm" onSubmit={e => { e.preventDefault(); onAdd(text); setText('') }}><input value={text} onChange={e => setText(e.target.value)} placeholder="Add item… (paste several lines)" /><button className="btn sm">Add</button></form>}
+      </>}
     </Card>
   )
+}
+
+function TagField({ value, change }: { value: string; change: (s: string) => void }) {
+  const { ov } = useTrip()
+  const known = new Map<string, string>()
+  for (const list of ov.checklists) {
+    for (const tag of list.tags ?? []) known.set(tag.toLowerCase(), tag)
+  }
+  const chosen = value.split(',').map(t => t.trim()).filter(Boolean)
+  return <>
+    <Field label="Tags" help="Separate tags with commas. Clear the field to remove all tags.">
+      <input autoComplete="off" placeholder="Car, Camping" value={value} onChange={e => change(e.target.value)} />
+    </Field>
+    {known.size > 0 && <div className="list-pills">
+      {[...known].map(([key, label]) => {
+        const selected = chosen.some(t => t.toLowerCase() === key)
+        return <button key={key} type="button" aria-pressed={selected} onClick={() =>
+          change((selected ? chosen.filter(t => t.toLowerCase() !== key) : [...chosen, label]).join(', '))
+        }>{label}</button>
+      })}
+    </div>}
+  </>
+}
+
+function TagEditor({ list, close, saved }: { list: Checklist; close: () => void; saved: (tags: string[]) => void }) {
+  const [value, change] = useState((list.tags ?? []).join(', '))
+  const [busy, setBusy] = useState(false)
+  const { toast } = useToast()
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      saved(await api.put<string[]>(V1 + '/trips/' + list.trip_id + '/checklists/' + list.id + '/tags', { tags: value.split(',') }))
+    } catch (e) { toast((e as Error).message, 'err'); setBusy(false) }
+  }
+  return <Modal title={list.name} onClose={close} size="sm">
+    <form className="grid" style={{ gap: 12 }} onSubmit={save}>
+      <TagField value={value} change={change} />
+      <div className="form-actions">
+        <button type="button" className="btn" onClick={close}>Cancel</button>
+        <button className="btn primary" disabled={busy}>Save tags</button>
+      </div>
+    </form>
+  </Modal>
 }
 
 function NewListModal({ tripId, onClose, onSaved }: { tripId: number; onClose: () => void; onSaved: (c: Checklist) => void }) {
   const { meta } = useApp()
   const { toast } = useToast()
   const { settings } = useApp()
-  const [f, setF] = useState({ name: 'Packing', kind: 'packing', template: 'essentials', items: '', ai: false, notes: '' })
+  const [f, setF] = useState({ name: 'Packing', tags: '', kind: 'packing', template: 'essentials', items: '', ai: false, notes: '' })
   const [busy, setBusy] = useState(false)
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true)
     try {
-      if (f.ai) { const c = await api.post<Checklist>(`${V1}/trips/${tripId}/ai/packing`, { name: f.name, notes: f.notes, create: true }); toast(`List created with ${c.items.length} items`); onSaved(c); return }
- const c = await api.post<Checklist>(`${V1}/trips/${tripId}/checklists`, { name: f.name, kind: f.kind, template: f.template, items: f.items.split('\n').filter(Boolean) }); toast('List created'); onSaved(c) } catch (e) { toast((e as Error).message, 'err') } finally { setBusy(false) }
+      if (f.ai) { const c = await api.post<Checklist>(`${V1}/trips/${tripId}/ai/packing`, { name: f.name, tags: f.tags.split(','), notes: f.notes, create: true }); toast(`List created with ${c.items.length} items`); onSaved(c); return }
+ const c = await api.post<Checklist>(`${V1}/trips/${tripId}/checklists`, { name: f.name, tags: f.tags.split(','), kind: f.kind, template: f.template, items: f.items.split('\n').filter(Boolean) }); toast('List created'); onSaved(c) } catch (e) { toast((e as Error).message, 'err') } finally { setBusy(false) }
   }
   return (
     <Modal title="New checklist" onClose={onClose}>
       <form onSubmit={save} className="grid" style={{ gap: 14 }}>
         <Field label="List name"><input autoComplete="off" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} required autoFocus /></Field>
+        <TagField value={f.tags} change={tags => setF({ ...f, tags })} />
         <Field group label="Kind"><Segmented value={f.kind} onChange={v => setF({ ...f, kind: v })} options={[{ value: 'packing', label: 'Packing' }, { value: 'todo', label: 'To-do' }, { value: 'shopping', label: 'Shopping' }, { value: 'custom', label: 'Other' }]} size="sm" /></Field>
         {settings?.ai_configured && <label className="row"><input type="checkbox" checked={f.ai} onChange={e => setF({ ...f, ai: e.target.checked })} style={{ width: 'auto' }} /> <Icon name="sparkles" size={14} />Generate it for this trip (destination, dates, weather, activities)</label>}
         {f.ai && <Field label="Who is going, anything special?"><input value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} placeholder="two adults and a toddler, we'll hike one day, no checked luggage" /></Field>}

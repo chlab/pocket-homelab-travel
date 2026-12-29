@@ -1248,6 +1248,7 @@ type TripExport struct {
 	Lodging    []store.Lodging      `json:"lodging"`
 	Transport  []store.Transport    `json:"transport"`
 	Expenses   []store.Expense      `json:"expenses"`
+	Notes      []store.TripNote     `json:"notes"`
 	Checklists []store.Checklist    `json:"checklists"`
 	Journal    []store.JournalEntry `json:"journal"`
 }
@@ -1260,6 +1261,7 @@ func (s *Server) handleExportJSON(w http.ResponseWriter, r *http.Request) {
 	ex.Lodging, _ = s.store.ListLodging(ctx, t.ID)
 	ex.Transport, _ = s.store.ListTransport(ctx, t.ID)
 	ex.Expenses, _ = s.store.ListExpenses(ctx, t.ID)
+	ex.Notes, _ = s.store.ListNotes(ctx, t.ID)
 	ex.Checklists, _ = s.store.ListChecklists(ctx, t.ID)
 	ex.Journal, _ = s.store.ListJournal(ctx, t.ID)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -1323,8 +1325,13 @@ func (s *Server) importTrip(ctx context.Context, u *store.User, ex TripExport, k
 		}
 		_ = s.store.CreateExpense(ctx, &e)
 	}
+	for i := len(ex.Notes) - 1; i >= 0; i-- {
+		if err := s.store.CreateNote(ctx, t.ID, &ex.Notes[i]); err != nil {
+			return nil, err
+		}
+	}
 	for _, c := range ex.Checklists {
-		nc := store.Checklist{TripID: t.ID, Name: c.Name, Kind: c.Kind}
+		nc := store.Checklist{TripID: t.ID, Name: c.Name, Kind: c.Kind, Tags: cleanTags(c.Tags)}
 		if err := s.store.CreateChecklist(ctx, &nc); err == nil {
 			for _, it := range c.Items {
 				_ = s.store.AddChecklistItem(ctx, t.ID, &store.ChecklistItem{ChecklistID: nc.ID, Text: it.Text, Done: it.Done})
