@@ -95,13 +95,17 @@ function ListCard({ c, onTags, canEdit, onToggle, onAdd, onRemove, onRename, onC
     <Card className={collapsed ? 'list-folded' : ''} title={
       <button className="list-heading" title={c.name} type="button" aria-expanded={!collapsed} onClick={toggleCollapsed}>
         <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} size={16} />
-        <span className="list-name">{c.name}</span> <span className="progress">{done}/{c.items.length}</span>
+        <span className="list-name">{c.name}</span>
       </button>
-    } actions={(canEdit || !!c.tags?.length) && <>
-      <span className="list-labels muted small">{c.tags?.join(' · ')}</span>
-      {canEdit && <>
-      <button className="btn ghost icon-only sm" title="Edit tags" aria-label={'Edit tags for ' + c.name} onClick={onTags}><Icon name="tag" size={15} /></button>
-      {!collapsed && <span className="row"><button type="button" className={`btn ghost icon-only sm ${hideDone ? 'active' : ''}`} onClick={() => setHideDone(h => !h)} title={hideDone ? 'Show ticked' : 'Hide ticked'} aria-label={hideDone ? 'Show ticked' : 'Hide ticked'} aria-pressed={hideDone}><Icon name={hideDone ? 'eye-off' : 'eye'} size={15} /></button>{done > 0 && <button type="button" className="btn ghost icon-only sm" onClick={onReset} title="Untick all" aria-label="Untick all"><Icon name="undo" size={15} /></button>}{done > 0 && <button type="button" className="btn ghost icon-only sm" onClick={onClearDone} title="Remove ticked" aria-label="Remove ticked"><Icon name="check-circle" size={15} /></button>}<button type="button" className="btn ghost icon-only sm danger-text" onClick={onDelete} title="Delete list" aria-label="Delete list"><Icon name="trash" size={15} /></button></span>}
+    } sub={c.tags?.join(' · ')} actions={canEdit && <>
+      <button className="btn ghost icon-only xs" title="Edit tags" aria-label={'Edit tags for ' + c.name} onClick={onTags}><Icon name="tag" size={15} /></button>
+      {!collapsed && <>
+        <button type="button" className={`btn ghost icon-only xs ${hideDone ? 'active' : ''}`} onClick={() => setHideDone(h => !h)} title={hideDone ? 'Show ticked' : 'Hide ticked'} aria-label={hideDone ? 'Show ticked' : 'Hide ticked'} aria-pressed={hideDone}><Icon name={hideDone ? 'eye-off' : 'eye'} size={15} /></button>
+        {done > 0 && <>
+          <button type="button" className="btn ghost icon-only xs" onClick={onReset} title="Untick all" aria-label="Untick all"><Icon name="undo" size={15} /></button>
+          <button type="button" className="btn ghost icon-only xs" onClick={onClearDone} title="Remove ticked" aria-label="Remove ticked"><Icon name="check-circle" size={15} /></button>
+        </>}
+        <button type="button" className="btn ghost icon-only xs danger-text" onClick={onDelete} title="Delete list" aria-label="Delete list"><Icon name="trash" size={15} /></button>
       </>}
     </>}>
       {!collapsed && <>
