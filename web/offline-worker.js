@@ -20,19 +20,45 @@ self.addEventListener('message',event=>{
   }
   if(event.data?.type==='pt-clear')clientsById.clear()
 })
+// A whole gallery can arrive at once. Start each deadline only when
+// there is capacity, and hold the slot until the image has downloaded.
+const photoQueue=[]
+let activePhotos=0
 async function photo(request,id) {
   const scope=clientsById.get(id)
   if(!scope)return fetch(request)
-  const cache=await caches.open(scope)
+  if(activePhotos>=4)await new Promise(resolve=>photoQueue.push(resolve))
+  else activePhotos++
   try {
-    const response=await fetch(request,{signal:AbortSignal.timeout(6500)})
+    if(clientsById.get(id)!==scope || request.signal.aborted)return Response.error()
+    return await downloadPhoto(request,id,scope)
+  }finally{
+    const next=photoQueue.shift()
+    if(next)next()
+    else activePhotos--
+  }
+}
+async function downloadPhoto(request,id,scope) {
+  const cache=await caches.open(scope)
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),30000)
+  try {
+    const response=await fetch(request,{signal:AbortSignal.any([request.signal,controller.signal])})
     if(response.ok && response.headers.get('Content-Type')?.startsWith('image/') && clientsById.get(id)===scope){
-      await cache.put(request,response.clone()).catch(()=>{})
+      // A body read failure should use the offline copy. A cache write
+      // failure (e.g. quota exceeded) should still show the fresh image.
+      const image=new Response(await response.blob(),{headers:response.headers})
+      if(clientsById.get(id)!==scope)return Response.error()
+      await cache.put(request,image.clone()).catch(()=>{})
+      return image
     }
     if([401,403,404].includes(response.status))await cache.delete(request)
     return response
   }catch{
-    return (clientsById.get(id)===scope&&await cache.match(request))||Response.error()
+    const cached=await cache.match(request)
+    return (clientsById.get(id)===scope&&cached)||Response.error()
+  }finally{
+    clearTimeout(timer)
   }
 }
 self.addEventListener('fetch',event=>{
