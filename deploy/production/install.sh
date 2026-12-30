@@ -3,7 +3,12 @@
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
-[[ $EUID == 0 && $(hostname -s) == belay ]]
+[[ $EUID == 0 ]] || { echo 'Run as root.' >&2; exit 1; }
+read -rp 'Expected deployment hostname (short name): ' expected_host
+[[ -n $expected_host && $(hostname -s) == "$expected_host" ]] || {
+    echo 'Deployment hostname mismatch.' >&2
+    exit 1
+}
 cd "$(dirname "$(realpath "$0")")"
 sha256sum -c SHA256SUMS
 test -s /srv/apps/trip-planner/data/pocket-travel.db

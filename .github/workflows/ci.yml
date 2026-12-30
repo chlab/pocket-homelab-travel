@@ -97,4 +97,4 @@ jobs:
         env:
           DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
-          printf 'Attested `%s@%s`. Belay verifies the image independently before rollout.\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Attested `%s@%s`. The deployment host verifies the image independently before rollout.\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
