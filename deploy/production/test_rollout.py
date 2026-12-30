@@ -1,4 +1,6 @@
 """No network or daemon needed. Exercise the real SQLite and rollout state."""
+import json
+import subprocess
 import os
 import sqlite3
 import tempfile
@@ -96,27 +98,95 @@ class RolloutTests(unittest.TestCase):
 
 
 class PullTests(unittest.TestCase):
-    def pull(self, error="", revision="a", digests=None):
-        fake = {"Architecture": "amd64", "Config": {"Labels": {
-            "org.opencontainers.image.revision": revision*40}},
-            "RepoDigests": digests if digests is not None else [r.IMAGE+"@sha256:"+"b"*64]}
-        with patch.object(r, "inspect", return_value=fake), patch.object(r.subprocess, "run") as pull:
-            pull.return_value.returncode = int(bool(error))
-            pull.return_value.stderr = error
-            result = r.candidate("a"*40)
-            self.assertEqual(pull.call_args.args[0][-1], r.IMAGE+":"+"a"*40)
-            return result
+    def setUp(self):
+        self.digest = "sha256:" + "b"*64
+        self.ref = r.IMAGE + "@" + self.digest
+        self.sha = "a"*40
+        self.subject = {"name": r.IMAGE, "digest": {"sha256": "b"*64}}
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name)/"github-token").write_text("test-only")
+        env = patch.dict(os.environ, CREDENTIALS_DIRECTORY=tmp.name)
+        env.start()
+        self.addCleanup(env.stop)
+        for obj, name in [(r, "run"), (r.subprocess, "check_output"), (r.subprocess, "run")]:
+            stub = patch.object(obj, name)
+            stub.start()
+            self.addCleanup(stub.stop)
+        self.check_output = r.subprocess.check_output
+        self.run_metadata = r.subprocess.run
+        self.pull_image = r.run
+        self.run_metadata.return_value.returncode = 0
+        self.run_metadata.return_value.stdout = json.dumps({"digest": self.digest})
+        self.check_output.return_value = self.bundle()
+        self.info = {"Architecture": "amd64", "Config": {"Labels": {
+            "org.opencontainers.image.revision": self.sha}}, "RepoDigests": [self.ref]}
+        stub = patch.object(r, "inspect", return_value=self.info)
+        self.inspect = stub.start()
+        self.addCleanup(stub.stop)
 
-    def test_pull_exact_commit(self):
-        self.assertEqual(self.pull(), r.IMAGE+"@sha256:"+"b"*64)
+    def bundle(self):
+        return json.dumps([{"verificationResult": {"statement": {"subject": [self.subject]}}}])
+
+    def test_policy_and_order(self):
+        self.pull_image.side_effect = lambda *a, **kw: self.check_output.assert_called_once()
+        self.assertEqual(r.candidate(self.sha), self.ref)
+        self.assertEqual(self.run_metadata.call_args.args[0][-1], r.IMAGE+":"+self.sha)
+        cmd = self.check_output.call_args.args[0]
+        self.assertIn("oci://"+self.ref, cmd)
+        self.assertIn("--deny-self-hosted-runners", cmd)
+        for flag, value in {
+            "--repo": r.REPO, "--source-ref": "refs/heads/main", "--source-digest": self.sha,
+            "--cert-identity": "https://github.com/"+r.REPO+"/.github/workflows/ci.yml@refs/heads/main",
+            "--cert-oidc-issuer": "https://token.actions.githubusercontent.com",
+            "--predicate-type": "https://slsa.dev/provenance/v1",
+        }.items():
+            self.assertEqual(cmd[cmd.index(flag)+1], value)
+        self.assertNotIn("test-only", cmd)
+        self.pull_image.assert_called_once_with("docker", "pull", "--platform", "linux/amd64",
+                                                self.ref, timeout=300)
+        self.inspect.assert_called_once_with("image", self.ref)
 
     def test_missing_or_denied(self):
-        self.assertIsNone(self.pull(error="manifest unknown"))
+        self.run_metadata.return_value.returncode = 1
+        self.run_metadata.return_value.stderr = "manifest unknown"
+        self.assertIsNone(r.candidate(self.sha))
+        self.run_metadata.return_value.stderr = "unauthorized"
         with self.assertRaises(RuntimeError):
-            self.pull(error="unauthorized")
+            r.candidate(self.sha)
+        self.check_output.assert_not_called()
+        self.pull_image.assert_not_called()
 
-    def test_wrong_label_or_registry(self):
+    def test_bad_digest(self):
+        self.run_metadata.return_value.stdout = '{"digest":"latest"}'
         with self.assertRaises(RuntimeError):
-            self.pull(revision="c")
+            r.candidate(self.sha)
+        self.check_output.assert_not_called()
+        self.pull_image.assert_not_called()
+
+    def test_verifier_failure(self):
+        for error in [subprocess.CalledProcessError(1, "gh"), subprocess.TimeoutExpired("gh", 120),
+                      FileNotFoundError("gh")]:
+            self.check_output.side_effect = error
+            with self.assertRaises(type(error)):
+                r.candidate(self.sha)
+        self.pull_image.assert_not_called()
+
+    def test_missing_or_wrong_subject(self):
+        self.subject["name"] = "wrong"
+        wrong_name = self.bundle()
+        self.subject.update(name=r.IMAGE, digest={"sha256": "c"*64})
+        for response in ["[]", wrong_name, self.bundle(), "bad json"]:
+            self.check_output.return_value = response
+            with self.assertRaises((RuntimeError, ValueError)):
+                r.candidate(self.sha)
+        self.pull_image.assert_not_called()
+
+    def test_wrong_label_or_digest_after_pull(self):
+        self.info["Config"]["Labels"]["org.opencontainers.image.revision"] = "c"*40
         with self.assertRaises(RuntimeError):
-            self.pull(digests=["other@sha256:"+"d"*64])
+            r.candidate(self.sha)
+        self.info["Config"]["Labels"]["org.opencontainers.image.revision"] = self.sha
+        self.info["RepoDigests"] = ["other@"+self.digest]
+        with self.assertRaises(RuntimeError):
+            r.candidate(self.sha)

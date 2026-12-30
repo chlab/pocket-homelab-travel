@@ -67,24 +67,51 @@ def current():
     return info
 
 
+def verify_provenance(sha, digest):
+    # Only gh receives this token. Docker reads its own restricted config.
+    token = (Path(os.environ["CREDENTIALS_DIRECTORY"]) / "github-token").read_text().strip()
+    if not token:
+        raise RuntimeError("Missing verifier credential")
+    identity = f"https://github.com/{REPO}/.github/workflows/ci.yml@refs/heads/main"
+    result = subprocess.check_output([
+        "/usr/bin/gh", "attestation", "verify", f"oci://{IMAGE}@{digest}",
+        "--repo", REPO, "--cert-identity", identity,
+        "--cert-oidc-issuer", "https://token.actions.githubusercontent.com",
+        "--source-ref", "refs/heads/main", "--source-digest", sha,
+        "--deny-self-hosted-runners", "--predicate-type", "https://slsa.dev/provenance/v1",
+        "--format", "json",
+    ], env={**os.environ, "GH_TOKEN": token, "GH_PROMPT_DISABLED": "1"},
+       text=True, timeout=120)
+    for entry in json.loads(result):
+        subjects = entry["verificationResult"]["statement"]["subject"]
+        if any(s["name"] == IMAGE and "sha256:" + s["digest"]["sha256"] == digest
+               for s in subjects):
+            return
+    raise RuntimeError("No verified attestation for the expected image and digest")
+
+
 def candidate(sha):
-    tag = f"{IMAGE}:{sha}"
-    pull = subprocess.run(["docker", "pull", "--platform", "linux/amd64", tag],
-                          capture_output=True, text=True, timeout=300)
-    if pull.returncode:
-        if "manifest unknown" in pull.stderr.lower() or "not found" in pull.stderr.lower():
+    # Resolve only metadata by tag. Verification and all subsequent operations
+    # use the same immutable digest, even if the tag is moved concurrently.
+    query = subprocess.run(["docker", "buildx", "imagetools", "inspect", "--format",
+                            "{{json .Manifest}}", f"{IMAGE}:{sha}"],
+                           capture_output=True, text=True, timeout=60)
+    if query.returncode:
+        if "manifest unknown" in query.stderr.lower() or "not found" in query.stderr.lower():
             print(f"No published image for {sha} yet. Check CI if this persists.")
             return None
-        raise RuntimeError(pull.stderr)
-    info = inspect("image", tag)
-    if (info["Architecture"] != "amd64" or
+        raise RuntimeError(query.stderr)
+    digest = json.loads(query.stdout)["digest"]
+    if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
+        raise RuntimeError("Invalid registry digest")
+    verify_provenance(sha, digest)
+    image = f"{IMAGE}@{digest}"
+    run("docker", "pull", "--platform", "linux/amd64", image, timeout=300)
+    info = inspect("image", image)
+    if (info["Architecture"] != "amd64" or image not in info["RepoDigests"] or
             info["Config"]["Labels"].get("org.opencontainers.image.revision") != sha):
-        raise RuntimeError("Unexpected image architecture or commit")
-    digests = [d for d in info["RepoDigests"]
-               if re.fullmatch(re.escape(IMAGE) + r"@sha256:[a-f0-9]{64}", d)]
-    if len(digests) != 1:
-        raise RuntimeError("Expected a unique production digest")
-    return digests[0]
+        raise RuntimeError("Unexpected image digest, architecture or commit")
+    return image
 
 
 def preflight(image, sha):
