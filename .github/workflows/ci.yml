@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -12,6 +15,11 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: true }
+      - name: Test deployment safeguards
+        run: |
+          bash -n deploy/production/build.sh
+          bash -n deploy/production/install.sh
+          python3 -B -m unittest discover -s deploy/production
       - name: Build web UI
         run: cd web && npm ci --no-audit --no-fund && npm run build
       - name: Vet & test
@@ -45,3 +53,30 @@ jobs:
           context: .
           push: false
           tags: pocket-travel:pr
+
+  publish-production:
+    needs: test
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'chlab/pocket-homelab-travel' &&
+      vars.ENABLE_PLANNER_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/chlab/pocket-homelab-travel-production
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and check the production image
+        run: bash deploy/production/build.sh
+      - name: Publish the checked image under the full commit SHA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          printf 'Published `%s:%s`. Belay checks for updates every three minutes. This confirms publication only.\n' "$IMAGE" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

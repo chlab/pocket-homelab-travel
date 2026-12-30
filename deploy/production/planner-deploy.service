@@ -1,0 +1,13 @@
+[Unit]
+Description=Check for the tested main build of Trip Planner
+After=network-online.target docker.service
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/apps/trip-planner
+ExecStart=/usr/bin/python3 -I /usr/local/lib/trip-planner/rollout.py
+Environment=GIT_TERMINAL_PROMPT=0
+UMask=0077
+TimeoutStartSec=15min
