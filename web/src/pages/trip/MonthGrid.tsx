@@ -124,14 +124,15 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
         })}
         {spans.map(({p,col,lane,part})=>{
           const activity=ov.activities.find(a=>a.id===p.activity_id)
+          const name=p.title||activity?.name
           const first=part[0]===p.start_date
           const last=part.at(-1)===p.end_date
           return <button key={'visit'+p.id} className={'visit-bar '+p.status}
             style={{gridColumn:col+' / span '+part.length,gridRow:2+stays.length+(nightsAway.length?1:0)+lane}}
-            title={activity?.name+' · '+p.status} aria-label={activity?.name+' '+p.start_date+' – '+p.end_date}
+            title={name+' · '+p.status} aria-label={name+' '+p.start_date+' – '+p.end_date}
             draggable={canEdit} onDragStart={e=>e.dataTransfer.setData('application/x-move',String(p.id))}
             onDragEnd={()=>setOver(null)} onClick={()=>{select(part.includes(selected)?selected:part[0]);planVisit(p)}}>
-              <span className="visit-label">{activityIcon(activity, 14)}{!first?'← ':p.start_time?p.start_time+' ':''}{p.status==='booked'?'✓ ':p.status==='tentative'?'? ':''}{activity?.name}{!last?' →':''}</span>
+              <span className="visit-label">{p.title?<Icon name="clipboard" size={14}/>:activityIcon(activity, 14)}{!first?'← ':p.start_time?p.start_time+' ':''}{p.status==='booked'?'✓ ':p.status==='tentative'?'? ':''}{name}{!last?' →':''}</span>
               {canEdit && last && <span className="resize-grip" title="Drag to change end date" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('application/x-resize',String(p.id))}} aria-label="Resize visit"/>}
           </button>
         })}
@@ -149,7 +150,7 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
   </Card>
 }
 
-export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
+export function DayDetails({day,rows,add}: {add:()=>void;day: string;rows: Row[]}) {
   const { ov, branch, trip, canEdit:editable, edit, patch } = useTrip()
   const canEdit=editable&&trip.start_date<=day&&day<=trip.end_date
   const { toast } = useToast()
@@ -167,7 +168,7 @@ export function DayDetails({day,rows}: {day: string;rows: Row[]}) {
     finally { setSaving(false) }
   }
   return <Card title={weekday(day,true)+', '+fmtDate(day,false)} className="day-detail"
-    actions={canEdit && <button className="btn sm" onClick={()=>edit('place',null,{day_date:day})}><Icon name="plus" size={14}/> Add</button>}>
+    actions={canEdit && <button className="btn sm" onClick={add}><Icon name="plus" size={14}/> Add</button>}>
     {trip.start_date<=day && day<=trip.end_date && <><h4>Overnight</h4>
     {current && <div className="row"><Icon name="moon" size={14}/>{current}</div>}
     {!current && !stays.length && <span className="muted small">No location set</span>}

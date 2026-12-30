@@ -181,6 +181,7 @@ export interface PlanStage {
 }
 export interface Branch { id:number; revision:number; name:string; start_date:string; end_date:string; notes:string }
 export interface Plan {
+  title: string
   branch_id?:number
   id: number
   version: number

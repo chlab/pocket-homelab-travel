@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -22,6 +23,7 @@ type Stage struct {
 type Plan struct {
 	BranchID   int64         `json:"branch_id"`
 	ID         int64         `json:"id"`
+	Title      string        `json:"title"`
 	ActivityID int64         `json:"activity_id"`
 	Start      string        `json:"start_date"`
 	End        string        `json:"end_date"`
@@ -38,7 +40,7 @@ var ErrInvalidPlan = errors.New("invalid plan")
 var ErrBooked = errors.New("confirm changes to this booked plan")
 
 func (s *Store) Plans(ctx context.Context, trip int64) ([]Plan, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id,activity_id,coalesce(branch_id,0),start_date,end_date,start_time,end_time,status,notes,stages,version,
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,title,coalesce(activity_id,0),coalesce(branch_id,0),start_date,end_date,start_time,end_time,status,notes,stages,version,
  (SELECT json_group_object(entry_id,day_offset) FROM plan_sources WHERE plan_id=p.id)
  FROM plans p WHERE trip_id=? ORDER BY start_date,start_time,id`, trip)
 	if err != nil {
@@ -49,7 +51,7 @@ func (s *Store) Plans(ctx context.Context, trip int64) ([]Plan, error) {
 	for rows.Next() {
 		var p Plan
 		var stages, sources []byte
-		if err := rows.Scan(&p.ID, &p.ActivityID, &p.BranchID, &p.Start, &p.End, &p.StartTime, &p.EndTime, &p.Status, &p.Notes, &stages, &p.Version, &sources); err != nil {
+		if err := rows.Scan(&p.ID, &p.Title, &p.ActivityID, &p.BranchID, &p.Start, &p.End, &p.StartTime, &p.EndTime, &p.Status, &p.Notes, &stages, &p.Version, &sources); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(stages, &p.Stages); err != nil {
@@ -94,7 +96,14 @@ func validatePlan(ctx context.Context, tx *sql.Tx, t *Trip, p *Plan) error {
 		}
 		return err
 	}
-	if err := check(p.ActivityID, false); err != nil {
+	p.Title = strings.TrimSpace(p.Title)
+	if p.ActivityID == 0 {
+		if p.Title == "" {
+			return fmt.Errorf("%w: enter a title", ErrInvalidPlan)
+		}
+	} else if p.Title != "" {
+		return ErrInvalidPlan
+	} else if err := check(p.ActivityID, false); err != nil {
 		return err
 	}
 	if p.BranchID != 0 {
@@ -119,6 +128,9 @@ func validatePlan(ctx context.Context, tx *sql.Tx, t *Trip, p *Plan) error {
 		}
 		if d.Routes == nil {
 			d.Routes = []int64{}
+		}
+		if p.ActivityID == 0 && (len(d.PlaceIDs) > 0 || len(d.Routes) > 0) {
+			return ErrInvalidPlan
 		}
 		for _, id := range d.PlaceIDs {
 			if err := check(id, true); err != nil {
@@ -149,7 +161,7 @@ func (s *Store) ChangePlan(ctx context.Context, t *Trip, p *Plan, remove, confir
 		var version int
 		var activity int64
 		var lastOffset int
-		err := tx.QueryRowContext(ctx, `SELECT status,version,activity_id,coalesce((SELECT max(day_offset) FROM plan_sources WHERE plan_id=plans.id),0)
+		err := tx.QueryRowContext(ctx, `SELECT status,version,coalesce(activity_id,0),coalesce((SELECT max(day_offset) FROM plan_sources WHERE plan_id=plans.id),0)
  FROM plans WHERE trip_id=? AND id=?`, t.ID, p.ID).Scan(&status, &version, &activity, &lastOffset)
 		if err != nil {
 			return notFound(err)
@@ -183,13 +195,13 @@ func (s *Store) ChangePlan(ctx context.Context, t *Trip, p *Plan, remove, confir
 			return err2
 		}
 		if p.ID == 0 {
-			res, e := tx.ExecContext(ctx, `INSERT INTO plans(trip_id,activity_id,start_date,end_date,start_time,end_time,status,notes,stages,branch_id) VALUES(?,?,?,?,?,?,?,?,?,nullif(?,0))`, t.ID, p.ActivityID, p.Start, p.End, p.StartTime, p.EndTime, p.Status, p.Notes, string(stages), p.BranchID)
+			res, e := tx.ExecContext(ctx, `INSERT INTO plans(trip_id,title,activity_id,start_date,end_date,start_time,end_time,status,notes,stages,branch_id) VALUES(?,?,nullif(?,0),?,?,?,?,?,?,?,nullif(?,0))`, t.ID, p.Title, p.ActivityID, p.Start, p.End, p.StartTime, p.EndTime, p.Status, p.Notes, string(stages), p.BranchID)
 			if e != nil {
 				return e
 			}
 			p.ID, err = res.LastInsertId()
 		} else {
-			_, err = tx.ExecContext(ctx, `UPDATE plans SET start_date=?,end_date=?,start_time=?,end_time=?,status=?,notes=?,stages=?,branch_id=nullif(?,0),version=version+1 WHERE trip_id=? AND id=?`, p.Start, p.End, p.StartTime, p.EndTime, p.Status, p.Notes, string(stages), p.BranchID, t.ID, p.ID)
+			_, err = tx.ExecContext(ctx, `UPDATE plans SET title=?,start_date=?,end_date=?,start_time=?,end_time=?,status=?,notes=?,stages=?,branch_id=nullif(?,0),version=version+1 WHERE trip_id=? AND id=?`, p.Title, p.Start, p.End, p.StartTime, p.EndTime, p.Status, p.Notes, string(stages), p.BranchID, t.ID, p.ID)
 			if err == nil {
 				_, err = tx.ExecContext(ctx, `UPDATE places SET day_date=date(?, '+'||s.day_offset||' days'), updated_at=? FROM plan_sources s WHERE places.id=s.entry_id AND places.trip_id=? AND s.plan_id=?`, p.Start, Now(), t.ID, p.ID)
 			}

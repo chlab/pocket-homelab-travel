@@ -85,7 +85,7 @@ export function Alternatives({day,jump}:{day:string;jump:(day:string)=>void}) {
               const days=new Set(plans.flatMap(p=>dateRange(p.start_date,p.end_date).filter(within)))
               return <div key={id}>
                 <b>{id?b.name:'Main itinerary'} · {days.size} planned days</b>
-                {plans.map(p=><div key={p.id}>{fmtDate(p.start_date,false)} · {all.activities.find(a=>a.id===p.activity_id)?.name} {p.status==='booked'?'· booked':''}</div>)}
+                {plans.map(p=><div key={p.id}>{fmtDate(p.start_date,false)} · {p.title||all.activities.find(a=>a.id===p.activity_id)?.name} {p.status==='booked'?'· booked':''}</div>)}
                 <button className="btn sm" onClick={()=>pick(id)}>{id===current?.id||(!current&&!id)?'Viewing':'View'} {id?'alternative':'main'}</button>
               </div>
             })}

@@ -74,7 +74,8 @@ export function MapView({ markers, lines = [], className = '', center, zoom, onC
       if (bounds.length === 1) m.setView(bounds[0], zoom || 13)
       else m.fitBounds(L.latLngBounds(bounds), { padding: [30, 30], maxZoom: 15 })
     } else if (!bounds.length && center) m.setView(center, zoom || 10)
-    setTimeout(() => m.invalidateSize(), 50)
+    const resize = setTimeout(() => m.invalidateSize(), 50)
+    return () => clearTimeout(resize)
   }, [markers, lines, center, zoom, fitKey])
   useEffect(() => { const t = setTimeout(() => map.current?.invalidateSize(), 200); return () => clearTimeout(t) })
   return <div ref={ref} className={`map ${className}`} />

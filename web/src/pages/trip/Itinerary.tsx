@@ -2,7 +2,7 @@ import { activityIcon } from './ActivityIcon'
 import { Alternatives } from './Alternatives'
 import { bookingDates } from './Reservations'
 import { useSearchParams } from 'react-router-dom'
-import { PlanEditor, Planner, livePlans, includesDay } from './Planning'
+import { AddEntry, PlanEditor, Planner, livePlans, includesDay } from './Planning'
 import type { Plan } from '../../lib/types'
 import { useState } from 'react'
 import { api, V1 } from '../../lib/api'
@@ -33,6 +33,7 @@ export function Itinerary() {
   const [month, setMonth] = useState(true)
   const [params]=useSearchParams()
   const [selection, select] = useState(params.get('date')||today)
+  const [adding,add]=useState<string>()
   const [planning,planVisit]=useState<Plan>()
   const [unscheduling,setUnscheduling]=useState(false)
   const unplanned=ov.activities.filter(a=>!livePlans(ov).some(p=>p.activity_id===a.id)).length
@@ -58,8 +59,8 @@ export function Itinerary() {
       const offset=daysBetween(visit.start_date,d)
       const s=visit.stages.find(x=>x.offset===offset)
       const routes=s?.routes.map(id=>ov.activities.find(x=>x.id===id)?.name)
-      rows.push({key:'plan'+visit.id,when:offset===0 && visit.start_time || '99:000',kind:'plan',icon:activityIcon(a),
-        title:[a?.name,s?.title!==a?.name && s?.title].filter(Boolean).join(' · '),
+      rows.push({key:'plan'+visit.id,when:offset===0 && visit.start_time || '99:000',kind:'plan',icon:visit.title?<Icon name="clipboard" size={16}/>:activityIcon(a),
+        title:[visit.title||a?.name,s?.title!==(visit.title||a?.name) && s?.title].filter(Boolean).join(' · '),
         sub:[s?.description||a?.description,visit.notes,routes?.join(', '),s?.overnight].filter(Boolean).join(' · '),
         onClick:()=>planVisit(visit)})
     }
@@ -105,12 +106,17 @@ export function Itinerary() {
       {canEdit && ov.integrations.ai.configured && <button type="button" className="btn sm" onClick={() => setPlan(true)}><Icon name="sparkles" size={14} />Plan my days</button>}
       {hasRecorded && <label className="row small muted" style={{ gap: 4 }}><input type="checkbox" checked={showRecorded} onChange={e => setShowRecorded(e.target.checked)} style={{ width: 'auto' }} /> show Dawarich</label>}
     </div>
+    {adding && <AddEntry day={adding} close={()=>add(undefined)} saved={select}/>}
     {planning && <PlanEditor initial={planning} unschedule={unscheduling} close={()=>{setUnscheduling(false);planVisit(undefined)}} saved={select}/>}
     <div className="itin-grid">
       {plan && <PlanModal onClose={() => setPlan(false)} />}
       {month ? <MonthGrid planVisit={planVisit} {...{days, selected, select, rowsFor, dragId, setDragId, over, setOver, drop}} /> :
       <Card flush>
         <div className="pad">
+          {canEdit && <div className="row wrap">
+            <input aria-label="Selected day" type="date" min={trip.start_date} max={trip.end_date} value={inTrip?selected:trip.start_date} onChange={e=>select(e.target.value)}/>
+            <button className="btn sm" onClick={()=>add(inTrip?selected:trip.start_date)}><Icon name="plus" size={14}/> Add</button>
+          </div>}
           <span className="muted small">Drag entries between days to reschedule · tick when visited</span>
           {days.filter(d=>tripDays.includes(d)||extras.includes(d)).map((d) => {
             const i=tripDays.indexOf(d)
@@ -126,7 +132,7 @@ export function Itinerary() {
                   {(wx || km) && <div className="wx">{wx && <span><span className="big">{WX_ICON(wx.code)}</span> {Math.round(wx.tmax)}° <span className="muted">/ {Math.round(wx.tmin)}°</span></span>}{km != null && km > 0 && <span className="muted" title="Recorded by Dawarich"><Icon name="route" size={13} />{fmtKm(km, unit)}</span>}</div>}
                 </div>
                 <div className={`day-items ${over === d ? 'over' : ''}`} onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver(d) } }} onDragLeave={() => setOver(o => o === d ? null : o)} onDrop={e => { e.preventDefault(); drop(d) }}>
-                  {rows.length === 0 && <div className="item ghost" onClick={() => canEdit && tripDays.includes(d) && edit('place', null, { day_date: d })}>Free day{canEdit && ' — click to add something or drop a place here'}</div>}
+                  {rows.length === 0 && <div className="item ghost" onClick={() => canEdit && tripDays.includes(d) && add(d)}>Free day{canEdit && ' — click to add something or drop a place here'}</div>}
                   {rows.map(r => (
                     <div key={r.key} className={`item ${r.kind === 'journey' || r.kind === 'visit' ? 'recorded' : ''} ${dragId != null && r.place?.id === dragId ? 'dragging' : ''}`} draggable={canEdit && !!r.place} onDragStart={() => r.place && setDragId(r.place.id)} onDragEnd={() => { setDragId(null); setOver(null) }}
                       onDragOver={e => { if (dragId != null && r.place) { e.preventDefault(); e.stopPropagation(); setOver(d) } }} onDrop={e => { if (r.place) { e.preventDefault(); e.stopPropagation(); drop(d, r.key) } }} onClick={r.onClick}>
@@ -144,11 +150,15 @@ export function Itinerary() {
         </div>
       </Card>}
       <div>
-        {month && <DayDetails key={selected} day={selected} rows={rowsFor(selected)} />}
+        {month && <DayDetails add={()=>add(selected)} key={selected} day={selected} rows={rowsFor(selected)} />}
 
+        {ov.plans.some(p=>p.title && p.status==='cancelled') && <details className="cancelled-entries">
+          <summary>Cancelled quick entries</summary>
+          {ov.plans.filter(p=>p.title && p.status==='cancelled').map(p=><button key={p.id} className="detail-line" onClick={()=>planVisit(p)}>{fmtDate(p.start_date,false)} · {p.title}</button>)}
+        </details>}
         {inTrip && <Planner day={selected} open={planVisit} unschedule={p=>{setUnscheduling(true);planVisit(p)}}/>}
-        <Card title={`Place ideas · ${ideas.length}`} actions={canEdit && <button type="button" className="btn ghost sm" onClick={() => edit('place', null, {})}><Icon name="plus" size={14} />Add</button>}>
-          {ideas.length === 0 ? <p className="muted small">Find unscheduled activities in the planner above.</p> : (
+        <Card title={`Place ideas · ${ideas.length}`}>
+          {ideas.length === 0 ? <p className="muted small">No unscheduled places.</p> : (
             <div className="day-items" onDragOver={e => { if (dragId != null) { e.preventDefault(); setOver('') } }} onDrop={e => { e.preventDefault(); drop('') }}>
               {ideas.map(p => <div key={p.id} className={`item ${dragId === p.id ? 'dragging' : ''}`} draggable={canEdit} onDragStart={e => { e.dataTransfer.setData('text/plain', p.name); setDragId(p.id) }} onDragEnd={() => { setDragId(null); setOver(null) }} onClick={() => edit('place', p, { activityEntry: ov.activity_entries.some(e => e.id === p.id) })}><span className="ico">{PLACE_ICONS[p.category] || '📍'}</span><span className="txt"><span className="title">{p.name}</span><span className="sub">{placeSub(p) || p.category}</span></span>{canEdit && <span className="drag-handle"><Icon name="grip" size={16} strokeWidth={2.8} /></span>}</div>)}
             </div>

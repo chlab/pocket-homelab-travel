@@ -72,14 +72,23 @@ export function Places() {
 
 const RATINGS = [1, 2, 3, 4, 5]
 
-export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { trip: Trip; item: Place | null; defaults?: Record<string, unknown>; onClose: () => void; onSaved: () => void }) {
+type PlaceProps = { trip: Trip; item: Place | null; defaults?: Record<string, unknown>; onClose: () => void; onSaved: () => void }
+
+export function PlaceModal(props: PlaceProps) {
+  return <Modal title={props.defaults?.activityEntry ? 'Edit itinerary entry' : props.item ? 'Edit place' : 'Add a place'} onClose={props.onClose} size="lg">
+    <PlaceForm {...props}/>
+  </Modal>
+}
+
+export function PlaceForm({trip,item,defaults={},onClose,onSaved,onDay}: PlaceProps & {onDay?:(day:string)=>void}) {
   const { meta } = useApp()
   const { toast } = useToast()
-  const [f, setF] = useState<Partial<Place>>(item ? { ...item } : { name: '', category: 'sight', status: 'idea', currency: trip.currency, price: 0, day_date: '', start_time: '', duration_min: 0, address: '', link: '', phone: '', notes: '', description: '', tags: '', booking_ref: '', lat: null, lng: null, rating: null, ...defaults })
+  const [f, setF] = useState<Partial<Place>>(item ? { ...item, day_date: onDay ? String(defaults.day_date || '') : item.day_date } : { name: '', category: 'sight', status: 'idea', currency: trip.currency, price: 0, day_date: '', start_time: '', duration_min: 0, address: '', link: '', phone: '', notes: '', description: '', tags: '', booking_ref: '', lat: null, lng: null, rating: null, ...defaults })
   const [busy, setBusy] = useState(false)
   const [del, setDel] = useState(false)
   const [tab, setTab] = useState<'main' | 'more'>('main')
-  const {all,canEdit}=useTrip()
+  const {all,canEdit,branch}=useTrip()
+  const alternative=onDay && all.branches.find(b=>b.id===branch)
   const sourcePlan=item&&all.plans.find(p=>p.sources[item.id]!=null)
   const stage = !!defaults.activityEntry
   const [wikiBusy, setWikiBusy] = useState(false)
@@ -118,7 +127,7 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
   const days = dateRange(trip.start_date, trip.end_date)
   const marker = f.lat != null && f.lng != null ? [{ id: 'p', lat: f.lat, lng: f.lng!, label: f.name || '', icon: PLACE_ICONS[f.category || 'sight'] }] : []
   return (
-    <Modal title={stage ? 'Edit itinerary entry' : item ? 'Edit place' : 'Add a place'} onClose={onClose} size="lg">
+    <>
       <form onSubmit={save} className="grid" style={{ gap: 14 }}>
         <div className="tabs sub"><button type="button" className={tab === 'main' ? 'active' : ''} onClick={() => setTab('main')}>Details</button><button type="button" className={tab === 'more' ? 'active' : ''} onClick={() => setTab('more')}>Location, notes & photo</button></div>
         {tab === 'main' && <>
@@ -132,7 +141,7 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
             <div className="small muted row" style={{ marginTop: 4, gap: 4, flexWrap: 'wrap' }}>{f.lat != null ? <><Icon name="pin" size={13} />{picked || f.address || `${f.lat.toFixed(5)}, ${f.lng!.toFixed(5)}`} <a href="#" onClick={e => { e.preventDefault(); setF(x => ({ ...x, lat: null, lng: null })); setPicked('') }}>clear</a></> : 'No location yet — the place will not show on the map.'}</div>
           </Field>
           <div className="two-col tight">
-            <Field label="Day" help={sourcePlan?'Use the itinerary bar to change planned dates.':undefined}><Select disabled={!!sourcePlan} value={f.day_date || ''} onChange={v => set('day_date', v)} options={days.map((d, i) => ({ value: d, label: `Day ${i + 1} · ${fmtDate(d, false)}` }))} placeholder="Unscheduled (idea)" clearLabel="Unscheduled" /></Field>
+            <Field label="Day" help={sourcePlan?'Use the itinerary bar to change planned dates.':undefined}><Select disabled={!!sourcePlan} value={f.day_date || ''} onChange={v => {set('day_date', v); if(v)onDay?.(v); else if(f.status==='planned')set('status','idea')}} options={days.map((d, i) => ({ value: d, label: `Day ${i + 1} · ${fmtDate(d, false)}` })).filter(({value})=>!alternative||value<alternative.start_date||value>alternative.end_date)} placeholder="Unscheduled (idea)" clearLabel="Unscheduled" /></Field>
             <div className="two-col tight">
               <Field label="Time"><input type="time" disabled={!!sourcePlan} value={f.start_time || ''} onChange={e => set('start_time', e.target.value)} /></Field>
               <Field label="Duration (min)"><input type="number" min={0} step={15} value={f.duration_min || ''} onChange={e => set('duration_min', Number(e.target.value))} placeholder="90" /></Field>
@@ -156,11 +165,11 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
           </div>
           <Field label={<span className="row">Description <button type="button" className="btn ghost sm" onClick={wiki} disabled={wikiBusy || !f.name}>{wikiBusy ? 'Looking up…' : 'Fill from Wikipedia'}</button>{settings?.ai_configured && <button type="button" className="btn ghost sm" onClick={describe} disabled={aiBusy || !f.name}><Icon name="sparkles" size={14} />{aiBusy ? 'Writing…' : 'Describe + tips'}</button>}</span>}><textarea value={f.description || ''} onChange={e => set('description', e.target.value)} rows={4} /></Field>
           <Field label="Notes" help="Tips, opening hours, what to order."><textarea value={f.notes || ''} onChange={e => set('notes', e.target.value)} rows={3} /></Field>
-          {item && <PhotoGallery tripId={trip.id} placeId={item.id} initial={item.photos || []} onChange={onSaved} />}
+          {item && !onDay && <PhotoGallery tripId={trip.id} placeId={item.id} initial={item.photos || []} onChange={onSaved} />}
           {!item && <p className="muted small">Photos are looked up automatically once the place is saved (Wikipedia and Wikimedia Commons); you can add your own afterwards.</p>}
         </>}
         <div className="form-actions">
-          {item && canEdit && !sourcePlan && <button type="button" className="btn ghost danger-text" onClick={() => setDel(true)}>Delete</button>}
+          {item && !onDay && canEdit && !sourcePlan && <button type="button" className="btn ghost danger-text" onClick={() => setDel(true)}>Delete</button>}
           {item && f.lat != null && <><a className="btn ghost sm" href={gmaps(f.lat, f.lng!)} target="_blank" rel="noreferrer"><Icon name="external" size={13} />Google Maps</a><a className="btn ghost sm" href={appleMaps(f.lat, f.lng!)} target="_blank" rel="noreferrer"><Icon name="external" size={13} />Apple Maps</a></>}
           <span className="spacer" />
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
@@ -168,7 +177,7 @@ export function PlaceModal({ trip, item, defaults = {}, onClose, onSaved }: { tr
         </div>
       </form>
       {del && <Confirm title={`Remove ${item?.name}?`} message={stage ? "Remove this entry and its photos? The library activity will stay." : "The place and its photo are deleted from this trip."} onCancel={() => setDel(false)} onConfirm={remove} />}
-    </Modal>
+    </>
   )
 }
 
