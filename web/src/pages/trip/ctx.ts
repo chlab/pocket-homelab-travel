@@ -3,6 +3,9 @@ import type { DayWeather, Overview, Photo, Route, TimelineDay, Trip } from '../.
 
 export type EditKind = 'place' | 'lodging' | 'transport' | 'expense' | 'journal' | 'trip'
 export interface TripState {
+  all: Overview
+  branch:number
+  chooseBranch:(id:number)=>void
   ov: Overview
   trip: Trip
   canEdit: boolean

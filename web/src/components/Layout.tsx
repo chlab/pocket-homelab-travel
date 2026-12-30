@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { api, V1 } from '../lib/api'
+import { forgetTripData, useOffline } from '../lib/offline'
 import { useApp } from '../lib/app-context'
 import type { Trip } from '../lib/types'
 import { todayISO } from '../lib/format'
@@ -19,6 +20,7 @@ const SIDEBAR_KEY = 'pt-sidebar'
 export type AddKind = 'trip' | 'place' | 'expense' | 'lodging' | 'transport' | 'journal'
 
 export default function Layout() {
+  const offline=useOffline()
   const { trips, reloadTrips } = useApp()
   const navigate = useNavigate()
   const loc = useLocation()
@@ -49,6 +51,7 @@ export default function Layout() {
 
   /** Add a trip here, or open the trip and its form (`?add=` on the trip page). */
   const add = (kind: AddKind, t?: Trip) => {
+    if(offline)return
     closeDrawer()
     if (kind === 'trip') { setNewTrip(true); return }
     const trip = t || target
@@ -105,16 +108,16 @@ export default function Layout() {
   ]
 
   return (
-    <div className={`app ${sidebarOpen ? 'with-sidebar' : 'no-sidebar'} ${mobile ? 'is-mobile' : ''} ${drawer ? 'drawer-mode' : ''}`}>
+    <div className={`app ${offline?'offline':''} ${sidebarOpen ? 'with-sidebar' : 'no-sidebar'} ${mobile ? 'is-mobile' : ''} ${drawer ? 'drawer-mode' : ''}`}>
       {drawer && sidebarOpen && <div className="drawer-backdrop" onClick={e => { if (e.timeStamp - drawerOpenedAt.current > 400) setSidebarOpen(false) }} />}
       <div className={`sidebar-wrap ${sidebarOpen ? 'open' : ''}`}>
         <Sidebar onAdd={add} onNavigate={closeDrawer} target={target} />
       </div>
       <div className="main">
         <TopBar onMenu={toggleSidebar} onPalette={() => setPalette(true)} mobile={mobile} compact={narrow} sidebarOpen={sidebarOpen} trip={current} tripId={tm?.params.id} />
-        <main className="content"><div className="content-inner"><Outlet /></div></main>
+        <main className="content"><div className="content-inner">{offline && <div role="status" className="plan-warning">Offline · Saved data only. Editing is disabled.</div>}<Outlet /></div></main>
       </div>
-      {mobile && <button type="button" className="fab" aria-label="New" title="New" aria-haspopup="menu" aria-expanded={!!fabMenu} onClick={e => setFabMenu(fabMenu ? null : rectOf(e.currentTarget))}><Icon name="plus" size={26} strokeWidth={2.2} /></button>}
+      {mobile && !offline && <button type="button" className="fab" aria-label="New" title="New" aria-haspopup="menu" aria-expanded={!!fabMenu} onClick={e => setFabMenu(fabMenu ? null : rectOf(e.currentTarget))}><Icon name="plus" size={26} strokeWidth={2.2} /></button>}
       {fabMenu && <Menu anchor={fabMenu} align="right" items={addItems(add, target)} onClose={() => setFabMenu(null)} width={230} />}
       {palette && <CommandPalette onClose={() => setPalette(false)} commands={commands} />}
       {shortcuts && <ShortcutsSheet onClose={() => setShortcuts(false)} />}
@@ -139,7 +142,7 @@ function TopBar({ onMenu, onPalette, mobile, compact, sidebarOpen, trip, tripId 
     api.get<Trip>(`${V1}/trips/${tripId}`).then(t => { if (live) setName(t.name) }).catch(() => {})
     return () => { live = false }
   }, [tripId, trip])
-  const signOut = async () => { await api.post(`${V1}/auth/logout`).catch(() => {}); setUser(null); navigate('/login') }
+  const signOut = async () => { await forgetTripData(); await api.post(`${V1}/auth/logout`).catch(() => {}); setUser(null); navigate('/login') }
   const avatarMenu = (): MenuItem[] => [
     { heading: user?.name || user?.email || '' },
     { label: 'Profile', icon: 'user', onSelect: () => navigate('/settings/profile') },

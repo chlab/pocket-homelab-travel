@@ -15,6 +15,10 @@ All endpoints live under `/api/v1`. Authenticate with the session cookie (the UI
 | POST | `/trips/{id}/duplicate` | `{name, start_date}` |
 | POST | `/trips/{id}/refresh` | Drop caches, re-sync the costs from Pocket Money |
 
+## Overnight locations
+
+`GET /trips/{id}/overview` includes an `overnights` map of local dates to sleeping locations. Editors can use `PUT /trips/{id}/overnights/{YYYY-MM-DD}` with `{"location":"Lake camp"}` to override one night. An empty string clears it. Returns the updated map. Lodging reservations remain unchanged.
+
 ## Items
 
 `/trips/{id}/places`, `/lodging`, `/transport`, `/expenses`, `/journal`, `/documents` — `GET` list, `POST` create, `PUT /{itemId}` update (only sent fields change), `DELETE /{itemId}`.
@@ -84,3 +88,69 @@ Three read-only routes in the shape every Pocket app answers in (Pocket Core's `
 ## Misc
 
 `GET /home` (home page data), `GET /dashboard` (flat numbers for a Homepage widget: `trips`, `upcoming`, `days_traveled`, `places`, `next_trip_text`), `GET /meta` (category lists), `/users`, `/settings` (the caller's own preferences and integrations; title and `fx_auto` are box-wide, admin only), `/settings/system` (admin), `/tokens`, `GET /backup` (SQLite download, admin), `/healthz`, `/readyz`, `/metrics`.
+
+## Activity library
+
+Under `/api/v1/trips/{tripID}`, readers can list activities and view covers. Writers can create, replace and delete activities. The same routes work in no-login mode. Existing `/activity` history and place visits are independent.
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/activities` | Array, also included as `activities` in `/overview` |
+| POST | `/activities` | 201 and the created activity |
+| PUT | `/activities/{id}` | 200 and the replacement activity |
+| DELETE | `/activities/{id}` | 204, leaving places intact |
+| GET | `/activities/{id}/cover` | Image bytes or 404 |
+
+Example POST body for a single day at a crag
+
+```json
+{
+  "name": "Practice laps", "category": "climbing", "region": "Example Valley",
+  "description": "A short day at the wall", "min_days": 0.5, "max_days": 1,
+  "difficulty": "moderate", "best_months": [5,6,7], "favourite": true,
+  "booking": "none", "links": ["https://example.org/topo"], "last_verified": "2026-05-01",
+  "notes": "Check access\n\nFrench grade: 5c\nPitches: 3\nProtection: Sport", "place_ids": [14,15]
+}
+```
+
+Use existing IDs from the trip or omit `place_ids`. Deleting a place removes only its links. For example, to unlink all places while keeping the other fields, send the returned object back with `place_ids` set to `[]`.
+
+```sh
+base=http://localhost:8080/api/v1/trips/1/activities
+curl -fsS "$base" | jq 'map(select(.id == 3))[0] | .place_ids = []' |
+  curl -fsS -X PUT -H 'Content-Type: application/json' --data-binary @- "$base/3"
+```
+
+Optional `icon` applies to every scheduled visit. Omit it or send an empty string to follow the category, send `none` to hide the icon, or choose a symbol such as `boot`, `climber` or `car`. See `activityIcons` in `internal/server/activities.go` for supported names. Include the current override when replacing an activity.
+
+Only name and category are required. The overview lists valid categories in `activity_categories`. Put route details, gear and other activity-specific information in searchable free-form `notes`. Supported categories are hiking, climbing, canoeing, kayaking, cycling, camping, swimming, excursions, culture, events, food, task and other.
+
+Durations use days, including fractions. A missing maximum defaults to the minimum. Zero for both means unspecified. Months are unique integers from 1 to 12. Difficulty accepts easy, moderate, hard or expert. Booking accepts none, recommended or required. Empty strings mean unknown. Links use HTTP(S) and dates use YYYY-MM-DD.
+
+For a local cover, include `cover` as a base64 string (JPEG, PNG or WebP, up to 5 MiB decoded) and `credit` for attribution and licence. Omit `cover` on PUT to retain the image, or send an empty string to remove it. Read responses include `cover_version` instead of the bytes. Zero means no cover.
+
+## Converted itinerary entries
+
+The trip overview returns geographic visits in `places` and converted non-geographic rows in `activity_entries`. Combine the two for calendar views. Both use the same entry IDs, fields, photo ownership and existing day, status and reordering endpoints. The `entry_activities` object maps entry IDs to library IDs. A location may have an associated activity while remaining in Places.
+
+Activities expose read-only `related_ids` for former links to other converted activities. Editing library details leaves dated stage descriptions intact. Deleting an activity releases its entries as standalone visits, preserving their dates and photos.
+
+## Scheduled activities
+
+GET /trips/{tripID}/plans returns the overview's plans array. POST to that collection to create a visit. PUT a full plan including its current version to /trips/{tripID}/plans/{id}, or DELETE there with ?version=N. Mutations return the refreshed list. Changing an already booked visit requires explicit confirmation via confirm=true. Stale versions return 409.
+
+```json
+{"activity_id":1,"status":"tentative","start_date":"2021-05-31","end_date":"2021-06-01","start_time":"09:00","notes":"Meet at the trailhead","stages":[{"offset":0,"title":"Approach","description":"Walk in","overnight":"Lake","place_ids":[2],"routes":[3]}]}
+```
+
+Dates are inclusive trip-local days. Times use HH:MM. States are tentative, scheduled, booked, completed and cancelled. Stages are ordered by unique zero-based day offsets. Routes reference related activities in this trip. Sources are read-only links to converted itinerary rows.
+
+## Reservations
+
+PUT /trips/{tripID}/reservations accepts the complete overview reservations object with version and items. Use the returned list for the next edit. A stale version returns 409. Dependencies are reservation IDs in the same list. Source timestamps use YYYY-MM-DDTHH:MM in the named IANA zone. The server derives UTC instants and rejects ambiguous or missing times. Markers use the booking provider's calendar day. Confirmation references are visible to trip members.
+
+## Flexible dates and alternative itineraries
+
+An activity can have window_start, window_end and window_days, or omit all three. A preference does not schedule a visit. POST a name, start_date, end_date and notes to /trips/{tripID}/branches. PUT the full record and revision to /branches/{id} within the same trip. DELETE with ?revision=N only works on empty alternatives. Each write returns all alternatives.
+
+Set branch_id on plans to the selected alternative or 0 for the main itinerary. Visits must fit inside their branch. The overview includes every option. Calendar selection is local to the viewing tab. A whole main visit that overlaps the alternative is suppressed for comparison. Held lodging and reservation records are shared. Selecting another option never cancels a booking.

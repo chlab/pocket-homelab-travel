@@ -38,7 +38,8 @@ export interface Expense {
   notes: string; created_at: string; updated_at: string
 }
 export interface ChecklistItem { id: number; checklist_id: number; text: string; done: boolean; assignee_id: number | null; sort_order: number; created_at: string }
-export interface Checklist { id: number; trip_id: number; name: string; kind: string; sort_order: number; created_at: string; items: ChecklistItem[] }
+export interface TripNote { id: number; title: string; body: string; revision: number }
+export interface Checklist { tags: string[]; id: number; trip_id: number; name: string; kind: string; sort_order: number; created_at: string; items: ChecklistItem[] }
 export interface JournalEntry { id: number; trip_id: number; user_id: number; user_name: string; date: string; title: string; body: string; mood: string; lat: number | null; lng: number | null; created_at: string; updated_at: string }
 export interface Doc { id: number; trip_id: number; user_id: number; name: string; mime: string; bytes: number; kind: string; link_kind: string; link_id: number; created_at: string }
 export interface Activity { id: number; trip_id: number; user_id: number | null; user_name: string; action: string; subject: string; created_at: string }
@@ -50,7 +51,15 @@ export interface Budget {
   top: Expense[]; firefly_count: number; days: number; days_elapsed: number; sources: Record<string, number>
 }
 export interface Overview {
-  trip: Trip; places: Place[]; lodging: Lodging[]; transport: Transport[]; expenses: Expense[]; checklists: Checklist[]
+  activity_entries: Place[]
+  entry_activities: Record<number, number>
+  reservations: ReservationList
+  plans: Plan[]
+  branches: Branch[]
+  activities: TripActivity[]
+  activity_categories: string[]
+  overnights: Record<string, string>
+  trip: Trip; places: Place[]; lodging: Lodging[]; transport: Transport[]; expenses: Expense[]; checklists: Checklist[]; notes: TripNote[]
   journal: JournalEntry[]; documents: Doc[]; budget: Budget
   integrations: { firefly: { configured: boolean; via: '' | 'core' | 'direct'; tag: string; synced_at: string }; dawarich: { configured: boolean; enabled: boolean; source?: LocationSource }; immich: { configured: boolean; enabled: boolean; url: string }; ai: { configured: boolean; model: string } }
 }
@@ -136,3 +145,73 @@ export const EXPENSE_ICONS: Record<string, string> = { transport: '🚗', lodgin
 export const STATUS_LABEL: Record<string, string> = { planning: 'Planning', booked: 'Booked', active: 'On the road', completed: 'Completed', cancelled: 'Cancelled' }
 export const PLACE_STATUS_LABEL: Record<string, string> = { idea: 'Idea', planned: 'Planned', booked: 'Booked', visited: 'Visited', skipped: 'Skipped' }
 export const WX_ICON = (code: number) => code === 0 ? '☀️' : code <= 2 ? '🌤' : code === 3 ? '☁️' : code <= 49 ? '🌫' : code <= 59 ? '🌦' : code <= 69 ? '🌧' : code <= 79 ? '🌨' : code <= 84 ? '🌦' : code <= 94 ? '🌨' : '⛈'
+
+export interface TripActivity {
+  icon?: string
+  window_start?:string
+  window_end?:string
+  window_days?:number
+  id: number
+  name: string
+  category: string
+  description: string
+  region: string
+  min_days: number
+  max_days: number
+  best_months: number[]
+  favourite: boolean
+  booking: string
+  difficulty: string
+  links: string[]
+  last_verified: string
+  notes: string
+  place_ids: number[]
+  related_ids: number[]
+  cover_version: number
+  credit: string
+}
+
+export interface PlanStage {
+  offset: number
+  title: string
+  description: string
+  overnight: string
+  place_ids: number[]
+  routes: number[]
+}
+export interface Branch { id:number; revision:number; name:string; start_date:string; end_date:string; notes:string }
+export interface Plan {
+  title: string
+  branch_id?:number
+  id: number
+  version: number
+  activity_id: number
+  start_date: string
+  end_date: string
+  start_time: string
+  end_time: string
+  status: 'tentative' | 'scheduled' | 'booked' | 'completed' | 'cancelled'
+  notes: string
+  stages: PlanStage[]
+  sources: Record<number,number>
+}
+
+export interface Reservation {
+  id: number
+  activity_id: number
+  title: string
+  url: string
+  opens: string
+  opens_utc: string
+  timezone: string
+  target: string
+  alternatives: string[]
+  dependencies: number[]
+  confirmation: string
+  cancel_by: string
+  cancel_utc: string
+  status: string
+  notes: string
+  markers: boolean
+}
+export interface ReservationList { version:number; items:Reservation[] }

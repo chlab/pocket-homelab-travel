@@ -142,7 +142,12 @@ func (s *Server) handleAuthStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	st, _ := s.store.GetSettings(r.Context(), 0)
 	u, _ := s.resolveUser(r)
+	var instance string
+	if u != nil {
+		_ = s.store.DB.QueryRowContext(r.Context(), "SELECT id FROM cache_scope LIMIT 1").Scan(&instance)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
+		"instance":      instance,
 		"needs_setup":   n == 0 && s.cfg.AuthMode == "local",
 		"auth_mode":     s.cfg.AuthMode,
 		"authenticated": u != nil,

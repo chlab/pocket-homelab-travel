@@ -1,0 +1,5 @@
+CREATE TABLE reservation_lists (
+ trip_id INTEGER PRIMARY KEY REFERENCES trips(id) ON DELETE CASCADE,
+ version INTEGER NOT NULL,
+ items TEXT NOT NULL
+);

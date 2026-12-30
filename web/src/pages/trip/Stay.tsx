@@ -3,7 +3,7 @@ import { api, uploadForm, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
 import type { GeoResult, Lodging, Transport, Trip } from '../../lib/types'
 import { LODGING_ICONS, TRANSPORT_ICONS } from '../../lib/types'
-import { appleMaps, cap, daysBetween, fmtDate, fmtDateTime, fmtKm, gmaps, todayISO } from '../../lib/format'
+import { addDays, appleMaps, cap, daysBetween, fmtDate, fmtDateTime, fmtKm, gmaps, todayISO } from '../../lib/format'
 import { Card, Confirm, Empty, Field, Modal, useToast } from '../../components/ui'
 import { Icon } from '../../components/icons'
 import { Select } from '../../components/Select'
@@ -63,7 +63,11 @@ export function Stay() {
 export function LodgingModal({ trip, item, defaults = {}, onClose, onSaved }: { trip: Trip; item: Lodging | null; defaults?: Record<string, unknown>; onClose: () => void; onSaved: () => void }) {
   const { meta } = useApp()
   const { toast } = useToast()
-  const [f, setF] = useState<Partial<Lodging>>(item ? { ...item, check_in: item.check_in.slice(0, 10), check_out: item.check_out.slice(0, 10) } : { name: '', type: 'hotel', address: '', check_in: trip.start_date, check_out: trip.end_date, reservation_number: '', link: '', phone: '', price: 0, currency: trip.currency, paid: false, notes: '', lat: null, lng: null, rating: null, ...defaults })
+  const [draft, setF] = useState<Partial<Lodging>>(item ? { ...item, check_in: item.check_in.slice(0, 10), check_out: item.check_out.slice(0, 10) } : { name: '', type: 'hotel', address: '', check_in: trip.start_date, reservation_number: '', link: '', phone: '', price: 0, currency: trip.currency, paid: false, notes: '', lat: null, lng: null, rating: null, ...defaults })
+  // Derive the first night until the user supplies a checkout date.
+  const f = !item && draft.check_out === undefined && draft.check_in
+    ? { ...draft, check_out: addDays(draft.check_in, 1) }
+    : draft
   const [busy, setBusy] = useState(false)
   const [del, setDel] = useState(false)
   const set = <K extends keyof Lodging>(k: K, v: Lodging[K]) => setF(x => ({ ...x, [k]: v }))
@@ -80,7 +84,7 @@ export function LodgingModal({ trip, item, defaults = {}, onClose, onSaved }: { 
     <Modal title={item ? 'Edit stay' : 'Add a stay'} onClose={onClose} size="lg">
       <form onSubmit={save} className="grid" style={{ gap: 14 }}>
         <div className="two-col tight">
-          <Field label="Name"><input value={f.name || ''} onChange={e => set('name', e.target.value)} required autoFocus={!item} /></Field>
+          <Field label="Lodging name"><input autoComplete="off" value={f.name || ''} onChange={e => set('name', e.target.value)} required autoFocus={!item} /></Field>
           <Field label="Type"><Select value={f.type || 'hotel'} onChange={v => set('type', v)} options={(meta?.lodging_types || []).map(t => ({ value: t, label: `${LODGING_ICONS[t] || ''} ${cap(t)}` }))} /></Field>
         </div>
         <Field label="Find the address"><GeoSearch onPick={pick} placeholder="Search hotel or address…" /></Field>
@@ -129,7 +133,7 @@ export function TransportModal({ trip, item, defaults = {}, onClose, onSaved }: 
       <form onSubmit={save} className="grid" style={{ gap: 14 }}>
         <div className="two-col tight">
           <Field label="Type"><Select value={f.type || 'flight'} onChange={v => set('type', v)} options={(meta?.transport_types || []).map(t => ({ value: t, label: `${TRANSPORT_ICONS[t] || ''} ${cap(t)}` }))} /></Field>
-          <Field label="Name" help="Optional — defaults to from → to."><input value={f.name || ''} onChange={e => set('name', e.target.value)} placeholder="Flight to Lisbon" autoFocus={!item} /></Field>
+          <Field label="Transport name" help="Optional — defaults to from → to."><input autoComplete="off" value={f.name || ''} onChange={e => set('name', e.target.value)} placeholder="Flight to Lisbon" autoFocus={!item} /></Field>
         </div>
         <div className="two-col tight">
           <Field label="From"><GeoSearch initial={f.from_name} onPick={r => setF(x => ({ ...x, from_name: r.name, from_lat: r.lat, from_lng: r.lng }))} placeholder="Airport, station, city…" /></Field>

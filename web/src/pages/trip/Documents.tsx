@@ -43,7 +43,7 @@ export function Documents() {
               <div key={d.id} className="doc-row">
                 <a className="ext" href={`${base}/${d.id}/file`} target="_blank" rel="noreferrer" title="Open">{ext(d)}</a>
                 <div className="doc-main">
-                  {canEdit ? <input className="inline-edit doc-name" defaultValue={d.name} onBlur={e => e.target.value.trim() && e.target.value !== d.name && save(d, { name: e.target.value.trim() })} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> : <a className="doc-name" href={`${base}/${d.id}/file`} target="_blank" rel="noreferrer">{d.name}</a>}
+                  {canEdit ? <input autoComplete="off" className="inline-edit doc-name" defaultValue={d.name} onBlur={e => e.target.value.trim() && e.target.value !== d.name && save(d, { name: e.target.value.trim() })} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> : <a className="doc-name" href={`${base}/${d.id}/file`} target="_blank" rel="noreferrer">{d.name}</a>}
                   <div className="small muted">{fmtBytes(d.bytes)} · {fmtDate(d.created_at)}{linked(d) && <> · <span title={d.link_kind} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, verticalAlign: 'bottom' }}><Icon name={d.link_kind === 'lodging' ? 'bed' : d.link_kind === 'place' ? 'pin' : 'plane'} size={12} />{linked(d)}</span></>}</div>
                 </div>
                 {canEdit ? <Select className="doc-kind" value={d.kind} onChange={k => save(d, { kind: k })} options={KINDS.map(k => ({ value: k, label: `${KIND_ICON[k]} ${cap(k)}` }))} /> : <span className="badge">{d.kind}</span>}

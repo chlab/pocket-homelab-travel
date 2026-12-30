@@ -466,9 +466,13 @@ func (s *Server) handleDuplicateTrip(w http.ResponseWriter, r *http.Request) {
 		e.Date = shiftDate(e.Date)
 		_ = s.store.CreateExpense(ctx, &e)
 	}
+	notes, _ := s.store.ListNotes(ctx, src.ID)
+	for i := len(notes) - 1; i >= 0; i-- {
+		_ = s.store.CreateNote(ctx, nt.ID, &notes[i])
+	}
 	lists, _ := s.store.ListChecklists(ctx, src.ID)
 	for _, c := range lists {
-		nc := store.Checklist{TripID: nt.ID, Name: c.Name, Kind: c.Kind}
+		nc := store.Checklist{TripID: nt.ID, Name: c.Name, Kind: c.Kind, Tags: c.Tags}
 		if err := s.store.CreateChecklist(ctx, &nc); err == nil {
 			for _, it := range c.Items {
 				_ = s.store.AddChecklistItem(ctx, nt.ID, &store.ChecklistItem{ChecklistID: nc.ID, Text: it.Text})
@@ -491,9 +495,50 @@ func (s *Server) handleTripOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.attachPhotos(ctx, t.ID, places)
+	branches, err := s.store.Branches(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "alternatives")
+		return
+	}
+	reservations, err := s.store.Reservations(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "reservations")
+		return
+	}
+	plans, err := s.store.Plans(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "plans")
+		return
+	}
+	entries, err := s.store.ActivityEntries(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "activity entries")
+		return
+	}
+	s.attachPhotos(ctx, t.ID, entries)
+	owners, err := s.store.EntryActivities(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "activity links")
+		return
+	}
+	activities, err := s.store.Activities(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "activities")
+		return
+	}
+	overnights, err := s.store.Overnights(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "overnights")
+		return
+	}
 	lodging, _ := s.store.ListLodging(ctx, t.ID)
 	transport, _ := s.store.ListTransport(ctx, t.ID)
 	expenses, _ := s.store.ListExpenses(ctx, t.ID)
+	notes, err := s.store.ListNotes(ctx, t.ID)
+	if err != nil {
+		s.fail(w, err, "notes")
+		return
+	}
 	lists, _ := s.store.ListChecklists(ctx, t.ID)
 	journal, _ := s.store.ListJournal(ctx, t.ID)
 	docs, _ := s.store.ListDocuments(ctx, t.ID)
@@ -517,8 +562,9 @@ func (s *Server) handleTripOverview(w http.ResponseWriter, r *http.Request) {
 	// Freshness of the cost sync.
 	_, syncedAt, _ := s.store.CacheGet(ctx, cacheKey(t.ID, "firefly-synced"))
 	writeJSON(w, http.StatusOK, map[string]any{
-		"trip": t, "places": places, "lodging": lodging, "transport": transport, "expenses": expenses,
-		"checklists": lists, "journal": journal, "documents": docs, "budget": budget,
+		"branches": branches, "reservations": reservations, "plans": plans, "activity_entries": entries, "entry_activities": owners,
+		"trip": t, "activities": activities, "activity_categories": activityCategories, "overnights": overnights, "places": places, "lodging": lodging, "transport": transport, "expenses": expenses,
+		"notes": notes, "checklists": lists, "journal": journal, "documents": docs, "budget": budget,
 		"integrations": map[string]any{
 			"firefly": map[string]any{"configured": moneyVia != "", "via": moneyVia, "tag": t.FireflyTag, "synced_at": syncedAt},
 			// "dawarich" is the recorded route, from Pocket Movement or Dawarich (source)

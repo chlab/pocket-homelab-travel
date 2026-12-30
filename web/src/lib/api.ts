@@ -1,3 +1,9 @@
+import { forgetTripData, readJSON, requireOnline } from './offline'
+
+function written(url:string) {
+  if(url.startsWith('/api/v1/trips/'))window.dispatchEvent(new CustomEvent('pt:written',{detail:url}))
+}
+
 // Minimal fetch wrapper for the JSON API.
 export class ApiError extends Error {
   status: number
@@ -10,12 +16,15 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, url: string, body?: unknown, raw = false): Promise<T> {
+  if(method!=='GET')requireOnline()
   const init: RequestInit = { method, headers: {}, credentials: 'same-origin' }
   if (body !== undefined) {
     ;(init.headers as Record<string, string>)['Content-Type'] = 'application/json'
     init.body = JSON.stringify(body)
   }
+  if(method==='GET')init.signal=AbortSignal.timeout(10000)
   const res = await fetch(url, init)
+  if(res.status===401 || url.endsWith('/auth/logout'))await forgetTripData()
   if (res.status === 401 && !url.includes('/auth/')) {
     window.dispatchEvent(new CustomEvent('pt:unauthorized'))
   }
@@ -28,13 +37,14 @@ async function request<T>(method: string, url: string, body?: unknown, raw = fal
     } catch {}
     throw new ApiError(res.status, msg, data)
   }
+  if(method!=='GET')written(url)
   if (raw) return (await res.text()) as unknown as T
   if (res.status === 204) return undefined as T
   return res.json()
 }
 
 export const api = {
-  get: <T>(url: string) => request<T>('GET', url),
+  get: <T>(url: string) => readJSON<T>(url,()=>request<T>('GET', url)),
   getText: (url: string) => request<string>('GET', url, undefined, true),
   post: <T>(url: string, body?: unknown) => request<T>('POST', url, body),
   put: <T>(url: string, body?: unknown) => request<T>('PUT', url, body),
@@ -45,21 +55,25 @@ export const V1 = '/api/v1'
 
 /** POST a file as multipart/form-data. */
 export async function upload<T>(url: string, field: string, file: File): Promise<T> {
+  requireOnline()
   const fd = new FormData()
   fd.append(field, file)
   const res = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' })
   const j = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, j.error || res.statusText, j)
+  written(url)
   return j as T
 }
 
 /** POST multipart with extra fields. */
 export async function uploadForm<T>(url: string, file: File, fields: Record<string, string> = {}): Promise<T> {
+  requireOnline()
   const fd = new FormData()
   fd.append('file', file)
   for (const [k, v] of Object.entries(fields)) fd.append(k, v)
   const res = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' })
   const j = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, j.error || res.statusText, j)
+  written(url)
   return j as T
 }

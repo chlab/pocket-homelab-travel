@@ -7,14 +7,19 @@ import { daysBetween, fmtRange, plural, todayISO } from '../lib/format'
 import { Loading, Tabs, useToast } from '../components/ui'
 import { Icon } from '../components/icons'
 import { TRIP_TABS } from '../components/CommandPalette'
+import { savedAt, useOffline } from '../lib/offline'
 import { useApp } from '../lib/app-context'
 import { TripCtx, type EditKind } from './trip/ctx'
 import { OverviewTab } from './trip/Overview'
+import { forBranch } from './trip/Alternatives'
 import { Itinerary } from './trip/Itinerary'
+import { Reservations } from './trip/Reservations'
+import { Activities } from './trip/Activities'
 import { Places, PlaceModal } from './trip/Places'
 import { MapTab } from './trip/MapTab'
 import { Stay, LodgingModal, TransportModal } from './trip/Stay'
 import { BudgetTab, ExpenseModal } from './trip/Budget'
+import { Notes } from './trip/Notes'
 import { Checklists } from './trip/Lists'
 import { Journal, JournalModal } from './trip/Journal'
 import { Photos } from './trip/Photos'
@@ -28,6 +33,8 @@ export default function TripPage() {
   const { id, tab = 'overview' } = useParams()
   const navigate = useNavigate()
   const { toast } = useToast()
+  const offline=useOffline()
+  const [last,setLast]=useState('')
   const { reloadTrips } = useApp()
   const [params, setParams] = useSearchParams()
   const [ov, setOv] = useState<Overview | null>(null)
@@ -45,6 +52,20 @@ export default function TripPage() {
   }, [base])
   useEffect(() => { reload() }, [reload])
 
+  useEffect(()=>{
+    let timer:number|undefined
+    const refresh=()=>{void reload(); void reloadTrips()}
+    const afterWrite=(event:Event)=>{
+      const url=(event as CustomEvent<string>).detail
+      if(!url.startsWith(base+'/'))return
+      window.clearTimeout(timer)
+      timer=window.setTimeout(()=>{void api.get<Overview>(base+'/overview').then(setOv).catch(()=>{})},150)
+    }
+    window.addEventListener('pt:written',afterWrite)
+    window.addEventListener('pt:reconnected',refresh)
+    return ()=>{window.clearTimeout(timer);window.removeEventListener('pt:written',afterWrite);window.removeEventListener('pt:reconnected',refresh)}
+  },[base,reload,reloadTrips])
+  useEffect(()=>{void savedAt(base+'/overview').then(stamp=>setLast(stamp?new Date(stamp).toLocaleString():''))},[base,ov,offline])
   const loadExternal = useCallback(async (refresh = false) => {
     const q = refresh ? '?refresh=1' : ''
     const errs: Record<string, string> = {}
@@ -66,22 +87,24 @@ export default function TripPage() {
   const go = useCallback((t: string) => navigate(`/trips/${id}/${t}`), [navigate, id])
   const edit = useCallback((kind: EditKind, item?: unknown, defaults?: Record<string, unknown>) => setEditing({ kind, item, defaults }), [])
 
+  const [branch,chooseBranch]=useState(0)
+  useEffect(()=>chooseBranch(0),[id])
   const state = useMemo(() => ov ? ({
-    ov, trip: ov.trip, canEdit: ov.trip.role !== 'viewer', isOwner: ov.trip.role === 'owner',
+    all:ov,ov:forBranch(ov,branch),branch,chooseBranch,trip: ov.trip, canEdit: !offline && ov.trip.role !== 'viewer', isOwner: ov.trip.role === 'owner',
     reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go,
-  }) : null, [ov, reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go])
+  }) : null, [ov, branch, offline, reload, patch, weather, route, timeline, photos, extErrors, refreshExternal, edit, go])
 
   // ?add=place|expense|lodging|transport|journal (the New menu, shortcuts, links) opens that form on this trip
   const addKind = params.get('add') as EditKind | null
   useEffect(() => {
-    if (!addKind || !ov || String(ov.trip.id) !== id) return
+    if (offline || !addKind || !ov || String(ov.trip.id) !== id) return
     const next = new URLSearchParams(params); next.delete('add'); setParams(next, { replace: true })
     if (ov.trip.role === 'viewer' || !ADD_KINDS.includes(addKind)) return
     const t = ov.trip, today = todayISO()
     const on = t.start_date && t.start_date <= today && t.end_date >= today
     const defaults: Record<string, unknown> = addKind === 'expense' ? { kind: on || (t.end_date && t.end_date < today) ? 'actual' : 'planned' } : addKind === 'journal' ? { date: on ? today : t.end_date || today } : {}
     setEditing({ kind: addKind, item: null, defaults })
-  }, [addKind, ov, id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [offline, addKind, ov, id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return <div className="callout danger"><Icon name="alert" size={15} /><span>{err} — <Link to="/trips">back to trips</Link></span></div>
   if (!state || !ov) return <Loading />
@@ -94,6 +117,7 @@ export default function TripPage() {
   const afterSave = async () => { close(); await reload(); reloadTrips() }
   return (
     <TripCtx.Provider value={state}>
+      {offline && <p className="small muted">{last?'Last saved '+last:'No saved snapshot yet'}</p>}
       <div className={`hero ${t.has_cover ? 'has-cover' : ''}`} style={heroStyle}>
         <div className="hero-body">
           <div>
@@ -102,21 +126,26 @@ export default function TripPage() {
             <div className="meta-line"><span><Icon name="pin" size={14} />{t.destination || 'No destination yet'}</span><span><Icon name="calendar" size={14} />{fmtRange(t.start_date, t.end_date)}</span>{t.days > 0 && <span>{plural(t.days, 'day')}</span>}{t.members && t.members.length > 1 && <span><Icon name="users" size={14} />{t.members.map(m => m.name.split(' ')[0]).join(', ')}</span>}</div>
           </div>
           <div className="row">
+            {last && <span className="small" title={'Last saved '+last}>Saved {last.split(', ').at(-1)}</span>}
             {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('place', null, {})}><Icon name="pin" size={15} />Place</button>}
             {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('expense', null, { kind: running || t.end_date < today ? 'actual' : 'planned' })}><Icon name="wallet" size={15} />Cost</button>}
-            <button type="button" className="btn glass" onClick={() => edit('trip', t)}><Icon name="edit" size={15} />Edit</button>
+            <button disabled={offline} type="button" className="btn glass" onClick={() => edit('trip', t)}><Icon name="edit" size={15} />Edit</button>
           </div>
         </div>
       </div>
       <div className="trip-tabs"><Tabs tabs={TABS} value={tab} onChange={go} /></div>
+      {branch!==0&&<div className="plan-warning row wrap"><b>{ov.branches.find(x=>x.id===branch)?.name}</b> · Alternative itinerary<span className="spacer"/><button className="btn sm" onClick={()=>chooseBranch(0)}>Return to main</button></div>}
       <div className="mt">
         {tab === 'overview' && <OverviewTab />}
         {tab === 'itinerary' && <Itinerary />}
+        {tab === 'activities' && <Activities />}
+        {tab === 'reservations' && <Reservations />}
         {tab === 'places' && <Places />}
         {tab === 'map' && <MapTab />}
         {tab === 'stay' && <Stay />}
         {tab === 'budget' && <BudgetTab />}
-        {tab === 'lists' && <Checklists />}
+        {tab === 'lists' && <Checklists key={t.id} />}
+        {tab === 'notes' && <Notes key={t.id} />}
         {tab === 'journal' && <Journal />}
         {tab === 'photos' && <Photos />}
         {tab === 'documents' && <Documents />}

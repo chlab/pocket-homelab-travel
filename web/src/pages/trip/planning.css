@@ -1,0 +1,78 @@
+.act-card { display:flex; flex-direction:column }
+.act-open { flex:1; height:auto }
+.is-planned .act-cover { filter:saturate(.65) }
+.plan-links { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:0 14px 14px; font-size:12px }
+.plan-links a { color:var(--accent-ink); font-weight:600 }
+.plan-links .primary { margin-left:auto }
+.plan-drawer { margin-bottom:14px }
+.plan-form,.plan-drawer .card-body { display:grid; gap:12px }
+.plan-fields { min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:0; margin:0; border:none }
+.plan-fields select { color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:9px; font:inherit; padding:7px }
+.plan-fields select[multiple] { height:115px }
+.plan-day { margin-top:8px; border:1px solid var(--border); border-radius:10px; overflow:hidden }
+.plan-day summary { cursor:pointer; font-weight:550; padding:11px; background:var(--surface-2) }
+.plan-day .plan-fields { padding:12px }
+.plan-options { max-height:295px; overflow:auto }
+.plan-options .detail-line { justify-content:space-between; cursor:grab }
+.plan-warning { padding:12px; border-radius:9px; background:var(--warning-soft); color:var(--text) }
+.visit-bar { z-index:2; align-self:stretch; min-width:0; margin:1px 3px 3px; padding:4px 6px; display:flex; align-items:center; justify-content:space-between; border-radius:6px; border:1px solid transparent; border-left:3px solid var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); font-size:12px; font-weight:600; cursor:pointer; text-align:left; overflow-wrap:anywhere; line-height:1.32 }
+.visit-bar:hover { border-color:currentColor }
+.visit-bar[draggable=true] { cursor:grab }
+.visit-bar.tentative { border:1px dashed currentColor }
+.visit-bar.booked { background:var(--warning-soft); color:var(--text) }
+.visit-bar.completed { background:var(--success-soft); color:var(--green-ink) }
+.resize-grip { cursor:ew-resize; padding:3px; opacity:.65 }
+@container (max-width:600px) { .visit-bar { padding:3px; font-size:10px; margin:1px; border-left-width:2px } .visit-bar span:first-child { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden } .resize-grip { display:none } }
+@media(max-width:550px){ .plan-fields { grid-template-columns:minmax(0,1fr) } }
+.booking-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr)); gap:16px; align-items:start }
+.booking-time { display:grid; gap:4px; margin:15px 0; padding:12px; border-radius:10px; background:var(--surface-2) }
+.month-entry.deadline { background:var(--warning-soft); color:var(--text) }
+.activity-index { margin:14px 0; border:1px solid var(--border); background:var(--surface); border-radius:12px }
+.activity-index summary { cursor:pointer; padding:13px; font-weight:600 }
+.activity-index>div { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); max-height:350px; overflow:auto }
+.activity-index article { display:flex; flex-direction:column; padding:12px; border-top:1px solid var(--border); gap:4px }
+.activity-index small { color:var(--muted) }
+.window-picks { padding:10px; background:var(--success-soft); border-radius:10px }
+.branch-compare { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr)); gap:14px; margin-top:14px }
+.branch-compare article { padding:14px; border:1px solid var(--border); border-radius:12px; overflow-wrap:anywhere }
+.branch-compare article>div { padding:12px; background:var(--surface-2); margin:10px 0; border-radius:9px; line-height:1.7 }
+.branch-compare .btn { margin-top:8px }
+.offline .create-btn,.offline [aria-label="New trip"] { display:none }
+.plan-drop { border:1px dashed var(--border-strong); border-radius:9px; color:var(--muted); padding:12px; text-align:center; font-size:12px }
+.plan-drop:hover { border-color:var(--accent) }
+.visit-bar { position:relative; hyphens:auto; overflow-wrap:normal }
+.visit-label { min-width:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; text-overflow:ellipsis }
+.resize-grip { position:absolute; top:0; right:0; bottom:0; width:9px; opacity:0; border-right:3px double currentColor }
+.visit-bar:hover .resize-grip { opacity:.9 }
+@container (max-width:600px) {
+ .visit-bar .visit-label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; width:100%; line-height:1.7 }
+ .month-stay span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+}
+
+select.act-select:not([multiple]), .plan-fields select:not([multiple]) {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23768192' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+@media (forced-colors: active) {
+  select.act-select:not([multiple]), .plan-fields select:not([multiple]) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+.visit-label .icon { display:inline-block; vertical-align:-.18em; margin-right:4px }
+@container (max-width:600px) {
+  .visit-bar { padding-inline:2px }
+  .visit-label .icon { width:12px; height:12px; margin-right:2px }
+}
+
+.entry-modes { display:flex; margin-bottom:16px }
+.entry-modes button { flex:1; padding-inline:6px }
+.activity-choice { width:100%; min-width:0; font:inherit; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:9px; padding:9px; margin-bottom:12px }
+.cancelled-entries { margin:12px 0; font-size:13px }
+.cancelled-entries summary { cursor:pointer; color:var(--muted) }
+.itin-grid input[aria-label="Selected day"] { width:auto }
+.plan-actions { position:sticky; bottom:-20px; padding:12px 0; background:var(--surface); flex-wrap:wrap; z-index:1 }

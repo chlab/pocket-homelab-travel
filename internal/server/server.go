@@ -346,6 +346,20 @@ func (s *Server) Router() http.Handler {
 				r.Put("/", s.handleUpdateTrip)
 				r.Delete("/", s.handleDeleteTrip)
 				r.Get("/overview", s.handleTripOverview)
+				r.Put("/overnights/{date}", s.handleOvernight)
+				r.Post("/branches", s.handleBranches)
+				r.Put("/branches/{id}", s.handleBranches)
+				r.Delete("/branches/{id}", s.handleBranches)
+				r.Put("/reservations", s.handleReservations)
+				r.Get("/plans", s.handlePlans)
+				r.Post("/plans", s.handlePlans)
+				r.Put("/plans/{id}", s.handlePlans)
+				r.Delete("/plans/{id}", s.handlePlans)
+				r.Get("/activities", s.handleActivities)
+				r.Post("/activities", s.handleActivities)
+				r.Put("/activities/{id}", s.handleActivities)
+				r.Delete("/activities/{id}", s.handleActivities)
+				r.Get("/activities/{id}/cover", s.handleActivityCover)
 				r.Get("/activity", s.handleTripActivity)
 				r.Put("/members", s.handleTripMembers)
 				r.Post("/cover", s.handleTripCover)
@@ -389,8 +403,14 @@ func (s *Server) Router() http.Handler {
 				r.Post("/money/sync", s.handleMoneySync)
 				r.Post("/firefly/sync", s.handleMoneySync) // before v0.6.0
 
+				r.Get("/notes", s.handleNotes)
+				r.Post("/notes", s.handleNotes)
+				r.Put("/notes/{id}", s.handleNotes)
+				r.Delete("/notes/{id}", s.handleNotes)
+				r.Put("/checklists/{id}/tags", s.handleChecklistTags)
 				r.Get("/checklists", s.handleListChecklists)
 				r.Post("/checklists", s.handleCreateChecklist)
+				r.Put("/checklists/reorder", s.handleReorderChecklists)
 				r.Put("/checklists/{id}", s.handleUpdateChecklist)
 				r.Delete("/checklists/{id}", s.handleDeleteChecklist)
 				r.Post("/checklists/{id}/items", s.handleAddChecklistItem)
@@ -506,6 +526,9 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 
 func (s *Server) fail(w http.ResponseWriter, err error, context string) {
 	switch {
+	case errors.Is(err, store.ErrReservationLinked):
+		writeErr(w, 409, err.Error())
+		return
 	case errors.Is(err, store.ErrNotFound):
 		writeErr(w, http.StatusNotFound, "not found")
 		return
