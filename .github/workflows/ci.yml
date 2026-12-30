@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -12,6 +15,12 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod, cache: true }
+      - name: Test deployment safeguards
+        run: |
+          bash -n deploy/production/build.sh
+          bash -n deploy/production/install.sh
+          bash -n deploy/production/configure-registry.sh
+          python3 -B -m unittest discover -s deploy/production
       - name: Build web UI
         run: cd web && npm ci --no-audit --no-fund && npm run build
       - name: Vet & test
@@ -45,3 +54,47 @@ jobs:
           context: .
           push: false
           tags: pocket-travel:pr
+
+  publish-production:
+    needs: test
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'chlab/pocket-homelab-travel' &&
+      vars.ENABLE_PLANNER_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/chlab/pocket-homelab-travel-production
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build and check the production image
+        run: bash deploy/production/build.sh
+      - name: Push the tested image and capture its manifest digest
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA" | tee "$RUNNER_TEMP/push.log"
+          digest=$(awk -v tag="$GITHUB_SHA:" '$1 == tag && $2 == "digest:" { print $3 }' "$RUNNER_TEMP/push.log")
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Attest the exact digest reported by the push
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.publish.outputs.digest }}
+          create-storage-record: false
+      - name: Record publication
+        env:
+          DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          printf 'Attested `%s@%s`. The deployment host verifies the image independently before rollout.\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
