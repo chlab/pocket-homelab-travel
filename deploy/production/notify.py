@@ -25,6 +25,7 @@ def notify(env):
     sig = hmac.new(key, body, hashlib.sha256).hexdigest()
     opener = urllib.request.build_opener(NoRedirect())
     req = urllib.request.Request(url, data=body, headers={
+        'User-Agent': 'Pocket-Travel-Deploy/1.0 (GitHub Actions)',
         'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256='+sig})
     for delay in (0, 8, 24):
         time.sleep(delay)

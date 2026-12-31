@@ -18,6 +18,7 @@ class Hook(unittest.TestCase):
         client.open.return_value.__enter__.return_value.status = 200
         notify.notify(self.env)
         request = client.open.call_args.args[0]
+        self.assertEqual(request.get_header('User-agent'), 'Pocket-Travel-Deploy/1.0 (GitHub Actions)')
         self.assertEqual(json.loads(request.data), {'ref': 'refs/heads/main', 'after': '1'*40})
         self.assertEqual(request.get_header('X-hub-signature-256'),
                          'sha256='+hmac.new(b'x'*64, request.data, hashlib.sha256).hexdigest())
