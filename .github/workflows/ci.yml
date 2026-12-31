@@ -98,3 +98,9 @@ jobs:
           DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
           printf 'Attested `%s@%s`. The deployment host verifies the image independently before rollout.\n' "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+      - name: Request verified deployment after attestation
+        if: github.repository == 'chlab/pocket-homelab-travel' && github.ref == 'refs/heads/main'
+        env:
+          HOOK_URL: ${{ secrets.PLANNER_HOOK_URL }}
+          HOOK_KEY: ${{ secrets.PLANNER_HOOK_KEY }}
+        run: python3 deploy/production/notify.py
