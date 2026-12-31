@@ -51,6 +51,7 @@ export interface Budget {
   top: Expense[]; firefly_count: number; days: number; days_elapsed: number; sources: Record<string, number>
 }
 export interface Overview {
+  world_clocks?: import('./clocks').ClockSettings
   activity_entries: Place[]
   entry_activities: Record<number, number>
   reservations: ReservationList

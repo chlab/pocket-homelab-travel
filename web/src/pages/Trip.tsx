@@ -1,3 +1,4 @@
+import { WorldClocks } from './trip/WorldClocks'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, V1 } from '../lib/api'
@@ -119,17 +120,20 @@ export default function TripPage() {
     <TripCtx.Provider value={state}>
       {offline && <p className="small muted">{last?'Last saved '+last:'No saved snapshot yet'}</p>}
       <div className={`hero ${t.has_cover ? 'has-cover' : ''}`} style={heroStyle}>
-        <div className="hero-body">
-          <div>
+        <div className="hero-body trip-header">
+          <div className="trip-header-info" style={{ minWidth: 0, maxWidth: '100%' }}>
             <div className="row" style={{ gap: 8, marginBottom: 6 }}><span className="status-pill">{running ? `Day ${daysBetween(t.start_date, today) + 1} of ${t.days}` : until ? `In ${until} days` : STATUS_LABEL[t.status]}</span>{t.archived && <span className="status-pill"><Icon name="archive" size={12} />Archived</span>}</div>
             <h1>{t.name}</h1>
             <div className="meta-line"><span><Icon name="pin" size={14} />{t.destination || 'No destination yet'}</span><span><Icon name="calendar" size={14} />{fmtRange(t.start_date, t.end_date)}</span>{t.days > 0 && <span>{plural(t.days, 'day')}</span>}{t.members && t.members.length > 1 && <span><Icon name="users" size={14} />{t.members.map(m => m.name.split(' ')[0]).join(', ')}</span>}</div>
           </div>
-          <div className="row">
-            {last && <span className="small" title={'Last saved '+last}>Saved {last.split(', ').at(-1)}</span>}
-            {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('place', null, {})}><Icon name="pin" size={15} />Place</button>}
-            {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('expense', null, { kind: running || t.end_date < today ? 'actual' : 'planned' })}><Icon name="wallet" size={15} />Cost</button>}
-            <button disabled={offline} type="button" className="btn glass" onClick={() => edit('trip', t)}><Icon name="edit" size={15} />Edit</button>
+          <div className="trip-header-tools">
+            <WorldClocks key={t.id} />
+            <div className="row wrap">
+              {last && <span className="small" title={'Last saved '+last}>Saved {last.split(', ').at(-1)}</span>}
+              {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('place', null, {})}><Icon name="pin" size={15} />Place</button>}
+              {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('expense', null, { kind: running || t.end_date < today ? 'actual' : 'planned' })}><Icon name="wallet" size={15} />Cost</button>}
+              <button disabled={offline} type="button" className="btn glass" onClick={() => edit('trip', t)}><Icon name="edit" size={15} />Edit</button>
+            </div>
           </div>
         </div>
       </div>
