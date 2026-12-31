@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-export function useChecklistDrag(index: number, move?: (to: number) => void) {
+export function useSortDrag(index: number, move?: (to: number) => void) {
   const dragged = useRef(false)
   const cancel = useRef<() => void>(() => {})
   useEffect(() => () => cancel.current(), [])
@@ -10,9 +10,9 @@ export function useChecklistDrag(index: number, move?: (to: number) => void) {
     dragged.current = false
     const commit = move
     const heading = e.currentTarget
-    const grid = heading.closest<HTMLElement>('.checklist-grid')
-    const scroller = heading.closest('.content')
+    const grid = heading.closest<HTMLElement>('[data-sortable]')
     if (!grid) return
+    const scroller = grid.scrollHeight > grid.clientHeight ? grid : heading.closest('.content')
 
     const cards = Array.from(grid.children) as HTMLElement[]
     const ordered = [...cards]
@@ -24,9 +24,9 @@ export function useChecklistDrag(index: number, move?: (to: number) => void) {
     const tilt = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1.5
     const touch = e.pointerType === 'touch'
     let preview: HTMLElement | undefined
-    let inside = false, lastTop = e.clientY - grid.getBoundingClientRect().top
+    let inside = false, lastTop = e.clientY - grid.getBoundingClientRect().top + grid.scrollTop
     const animations = new Map<HTMLElement, Animation>()
-    heading.setPointerCapture(id)
+    if (!touch) heading.setPointerCapture(id)
 
     // CSS order keeps React's cards mounted and pointer capture intact.
     // Measure layout offsets so in-flight animations never affect hit testing.
@@ -36,7 +36,7 @@ export function useChecklistDrag(index: number, move?: (to: number) => void) {
       inside = x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom
       if (!inside) return
       const positions = ordered.map(card => ({ x: card.offsetLeft, y: card.offsetTop }))
-      const left = x - bounds.left, top = y - bounds.top
+      const left = x - bounds.left, top = y - bounds.top + grid.scrollTop
       // Grid gaps and empty space beneath short cards belong to the nearest slot.
       let next = 0
       for (const [i, pos] of positions.entries()) {
@@ -86,15 +86,16 @@ export function useChecklistDrag(index: number, move?: (to: number) => void) {
     }
 
     function lift() {
+      if (touch) heading.setPointerCapture(id)
       dragged.current = true
       preview = source.cloneNode(true) as HTMLElement
       preview.inert = true
       preview.setAttribute('aria-hidden', 'true')
-      preview.classList.add('checklist-preview')
+      preview.classList.add('sort-preview')
       preview.style.width = rect.width + 'px'
       preview.style.transformOrigin = `${offsetX}px ${offsetY}px`
       document.body.append(preview)
-      source.classList.add('list-dragging')
+      source.classList.add('sort-dragging')
       position()
       scroll()
     }
@@ -133,7 +134,7 @@ export function useChecklistDrag(index: number, move?: (to: number) => void) {
       heading.removeEventListener('touchmove', onTouchMove)
       heading.removeEventListener('pointercancel', stop)
       cancelAnimationFrame(frame)
-      source.classList.remove('list-dragging')
+      source.classList.remove('sort-dragging')
       preview?.remove()
       animations.forEach(animation => animation.cancel())
       cards.forEach(card => card.style.removeProperty('order'))

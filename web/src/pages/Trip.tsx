@@ -5,10 +5,11 @@ import { api, V1 } from '../lib/api'
 import type { DayWeather, Expense, JournalEntry, Lodging, Overview, Photo, Place, Route, TimelineDay, Transport, Trip } from '../lib/types'
 import { STATUS_LABEL } from '../lib/types'
 import { daysBetween, fmtRange, plural, todayISO } from '../lib/format'
-import { Loading, Tabs, useToast } from '../components/ui'
+import { Loading, Segmented, Tabs, useToast } from '../components/ui'
 import { Icon } from '../components/icons'
 import { TRIP_TABS } from '../components/CommandPalette'
 import { savedAt, useOffline } from '../lib/offline'
+import { lastNotesView, rememberNotesView } from '../lib/notesView'
 import { useApp } from '../lib/app-context'
 import { TripCtx, type EditKind } from './trip/ctx'
 import { OverviewTab } from './trip/Overview'
@@ -36,7 +37,10 @@ export default function TripPage() {
   const { toast } = useToast()
   const offline=useOffline()
   const [last,setLast]=useState('')
-  const { reloadTrips } = useApp()
+  const { reloadTrips, user } = useApp()
+  useEffect(() => {
+    if (tab === 'journal' || tab === 'notes') rememberNotesView(user?.id, tab)
+  }, [tab, user?.id])
   const [params, setParams] = useSearchParams()
   const [ov, setOv] = useState<Overview | null>(null)
   const [err, setErr] = useState('')
@@ -137,7 +141,8 @@ export default function TripPage() {
           </div>
         </div>
       </div>
-      <div className="trip-tabs"><Tabs tabs={TABS} value={tab} onChange={go} /></div>
+      <div className="trip-tabs"><Tabs tabs={TABS} value={tab === 'journal' ? 'notes' : tab}
+        onChange={next => go(next === 'notes' ? lastNotesView(user?.id) : next)} /></div>
       {branch!==0&&<div className="plan-warning row wrap"><b>{ov.branches.find(x=>x.id===branch)?.name}</b> · Alternative itinerary<span className="spacer"/><button className="btn sm" onClick={()=>chooseBranch(0)}>Return to main</button></div>}
       <div className="mt">
         {tab === 'overview' && <OverviewTab />}
@@ -149,8 +154,14 @@ export default function TripPage() {
         {tab === 'stay' && <Stay />}
         {tab === 'budget' && <BudgetTab />}
         {tab === 'lists' && <Checklists key={t.id} />}
-        {tab === 'notes' && <Notes key={t.id} />}
-        {tab === 'journal' && <Journal />}
+        {(tab === 'notes' || tab === 'journal') && <>
+          <div className="mb">
+            <Segmented label="Trip writing" value={tab} onChange={go} options={[
+              { value: 'journal', label: 'Journal' }, { value: 'notes', label: 'Notes' },
+            ]} />
+          </div>
+          {tab === 'journal' ? <Journal /> : <Notes key={t.id} />}
+        </>}
         {tab === 'photos' && <Photos />}
         {tab === 'documents' && <Documents />}
         {tab === 'settings' && <TripSettings />}
