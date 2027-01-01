@@ -1,6 +1,5 @@
 // Stroke icons (24-grid, 1.75 stroke) drawn inline — no icon dependency.
 const P: Record<string, string> = {
-  beer: 'M4 8h13v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM17 10h2a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-2M8 11v7M13 11v7M4 8a2.5 2.5 0 0 1 2-4.5 4 4 0 0 1 7 0A3 3 0 0 1 17 8',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   'chevron-left': 'M15 18l-6-6 6-6',

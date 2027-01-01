@@ -419,11 +419,6 @@ func (s *Server) Router() http.Handler {
 				r.Put("/checklists/items/{id}", s.handleUpdateChecklistItem)
 				r.Delete("/checklists/items/{id}", s.handleDeleteChecklistItem)
 
-				r.Get("/drinks", s.handleDrinks)
-				r.Post("/drink-trackers", s.handleNewTracker)
-				r.Post("/drinks", s.handleDrink)
-				r.Put("/drinks/{id}", s.handleDrink)
-				r.Delete("/drinks/{id}", s.handleDrink)
 				r.Get("/journal", s.handleListJournal)
 				r.Post("/journal", s.handleCreateJournal)
 				r.Put("/journal/{id}", s.handleUpdateJournal)

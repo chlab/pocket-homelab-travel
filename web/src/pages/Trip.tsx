@@ -1,4 +1,3 @@
-import { Drinks } from './trip/Drinks'
 import { WorldClocks } from './trip/WorldClocks'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -152,7 +151,6 @@ export default function TripPage() {
         {tab === 'places' && <Places />}
         {tab === 'map' && <MapTab />}
         {tab === 'stay' && <Stay />}
-        {tab === 'drinks' && <Drinks key={t.id} />}
         {tab === 'budget' && <BudgetTab />}
         {tab === 'lists' && <Checklists key={t.id} />}
         {(tab === 'notes' || tab === 'journal') && <>
