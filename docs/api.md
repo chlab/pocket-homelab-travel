@@ -180,3 +180,14 @@ PUT /trips/{tripID}/reservations accepts the complete overview reservations obje
 An activity can have window_start, window_end and window_days, or omit all three. A preference does not schedule a visit. POST a name, start_date, end_date and notes to /trips/{tripID}/branches. PUT the full record and revision to /branches/{id} within the same trip. DELETE with ?revision=N only works on empty alternatives. Each write returns all alternatives.
 
 Set branch_id on plans to the selected alternative or 0 for the main itinerary. Visits must fit inside their branch. The overview includes every option. Calendar selection is local to the viewing tab. A whole main visit that overlaps the alternative is suppressed for comparison. Held lodging and reservation records are shared. Selecting another option never cancels a booking.
+
+## Shared drink trackers
+
+Trip members can read `GET /trips/{id}/drinks`. It returns an array of trackers with id, name and drinks (newest dates first). Only trip editors and owners can write.
+
+- `POST /trips/{id}/drink-trackers` accepts `{"name":"Sam"}` and returns the tracker ID.
+- `POST /trips/{id}/drinks` accepts `{"tracker_id":1,"date":"2027-06-14","label":"Beer","ml":330,"abv":5}`. Use the local calendar date and ABV in percent.
+- `PUT /trips/{id}/drinks/{drinkId}` replaces a serving using the same fields and tracker. Both writes return the serving with its ID and calculated grams of alcohol.
+- `DELETE /trips/{id}/drinks/{drinkId}` removes a serving.
+
+The online Drinks tab uses 13.45 g per Canadian standard drink. Rolling totals include today on the device. The weekly average is the previous 28 days including today divided by four. Logs are separate from the offline overview, journal and public trip pages.

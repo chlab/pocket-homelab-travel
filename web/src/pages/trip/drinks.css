@@ -1,0 +1,19 @@
+.drink-log { display:grid; gap:16px; overflow-wrap:anywhere; grid-template-columns:minmax(0,1fr); }
+.drink-log .toolbar, .drink-log .row { flex-wrap:wrap; }
+.drink-log .row input { flex:1; min-width:10rem; }
+.drink-stats, .drink-presets { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 9rem), 1fr)); gap:10px; }
+.drink-stats strong { font-size:1.65rem; font-variant-numeric:tabular-nums; }
+.drink-stats > div > div { font-size:.85rem; color:var(--muted); }
+.drink-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; margin:18px 0 10px; text-align:center; font-size:.78rem; }
+.drink-days b { display:block; border-top:3px solid var(--border); padding-top:5px; margin-top:5px; font-size:.93rem; }
+.drink-days .danger-text b { border-color:currentColor; }
+.drink-presets .btn { flex-direction:column; height:auto; padding:12px 6px; gap:3px; }
+.drink-entry { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 0; }
+.drink-entry + .drink-entry { border-top:1px solid var(--border); }
+.drink-entry > div { flex:1; min-width:7rem; }
+.drink-people { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.drink-icon { display:inline-grid; place-items:center; font-size:1.4rem; line-height:1; }
+.drink-presets .drink-icon { height:2.25rem; font-size:1.9rem; }
+.drink-icon.small-beer { transform:scale(.8); }
+.drink-day + .drink-day { margin-top:16px; }
+.drink-day h3 { font-size:.95rem; margin:0 0 2px; }
