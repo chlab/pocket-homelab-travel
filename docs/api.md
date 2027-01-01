@@ -27,7 +27,7 @@ Choose `smart` to show non-local clocks first, `all` to preserve the saved order
 
 ## Overnight locations
 
-`GET /trips/{id}/overview` includes an `overnights` map of local dates to sleeping locations. Editors can use `PUT /trips/{id}/overnights/{YYYY-MM-DD}` with `{"location":"Lake camp"}` to override one night. An empty string clears it. Returns the updated map. Lodging reservations remain unchanged.
+`GET /trips/{id}/overview` includes an `overnights` map of local dates to sleeping locations. Editors can use `PUT /trips/{id}/overnights/{YYYY-MM-DD}` with `{"location":"Lake camp"}` to override one night. An empty string clears it. Returns the updated map. Lodging reservations remain unchanged. JSON backups include overnight locations. Duplicating a trip shifts them with the start date.
 
 ## Items
 

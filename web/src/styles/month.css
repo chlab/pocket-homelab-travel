@@ -39,7 +39,8 @@
 .day-detail { margin-bottom:14px; overflow-wrap:anywhere; }
 .day-detail h4 { margin:0 0 6px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
 .day-detail h4:not(:first-child) { margin-top:16px; padding-top:14px; border-top:1px solid var(--border); }
-.day-detail form input { margin:6px 0; }
+.night-location { display:flex; gap:4px; align-items:baseline; font-size:13px; color:var(--accent-ink); overflow-wrap:anywhere; }
+.night-location svg { flex-shrink:0; }
 .detail-line { background:transparent; border:0; display:flex; gap:8px; width:100%; font-weight:550; text-align:left; padding:7px 0; font-size:13px; }
 .detail-line:enabled { cursor:pointer; }
 .detail-line:enabled:hover { color:var(--accent-ink); }

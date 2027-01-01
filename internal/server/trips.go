@@ -437,7 +437,16 @@ func (s *Server) handleDuplicateTrip(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err, "read notes for duplicate")
 		return
 	}
-	if err := s.store.CreateTripWithNotes(ctx, &nt, notes); err != nil {
+	nights, err := s.store.Overnights(ctx, src.ID)
+	if err != nil {
+		s.fail(w, err, "read overnights for duplicate")
+		return
+	}
+	shifted := make(map[string]string, len(nights))
+	for day, location := range nights {
+		shifted[shiftDate(day)] = location
+	}
+	if err := s.store.CreateTripWithDetails(ctx, &nt, notes, shifted); err != nil {
 		s.fail(w, err, "create trip")
 		return
 	}

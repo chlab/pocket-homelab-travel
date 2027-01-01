@@ -1,10 +1,9 @@
 import { activityIcon } from './ActivityIcon'
 import type { Plan } from '../../lib/types'
 import { livePlans, includesDay, moving, newPlan, sleeping } from './Planning'
-import { useState } from 'react'
-import { Card, useToast } from '../../components/ui'
+import { Card } from '../../components/ui'
 import { Icon } from '../../components/icons'
-import { api, V1 } from '../../lib/api'
+import { overnightBands } from '../../lib/overnights'
 import { fmtClock, fmtDate, todayISO, weekday } from '../../lib/format'
 import { useTrip } from './ctx'
 import type { Row } from './Itinerary'
@@ -21,21 +20,6 @@ interface Props {
   over: string | null
   setOver: (date: string | null) => void
   drop: (date: string) => Promise<void>
-}
-
-function overnightBands(week: string[], locations: Record<string,string>) {
-  const bands: {location: string; col: number; length: number}[] = []
-  week.forEach((day,i) => {
-    const location = day && locations[day]
-    if (!location) return
-    const previous = bands.at(-1)
-    if (previous && previous.location === location && previous.col + previous.length === i+1) {
-      previous.length++
-    } else {
-      bands.push({location, col:i+1, length:1})
-    }
-  })
-  return bands
 }
 
 function time(row: Row) {
@@ -136,7 +120,7 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
               {canEdit && last && <span className="resize-grip" title="Drag to change end date" draggable onDragStart={e=>{e.stopPropagation();e.dataTransfer.setData('application/x-resize',String(p.id))}} aria-label="Resize visit"/>}
           </button>
         })}
-        {nightsAway.map(({location,col,length}) => <div key={col} className="month-stay override"
+        {nightsAway.map(({location,column:col,length}) => <div key={col} className="month-stay override"
           style={{gridColumn: col+' / span '+length, gridRow: stays.length+2}}>
           <Icon name="moon" size={12}/><span>{location}</span>
         </div>)}
@@ -150,23 +134,11 @@ export function MonthGrid({ planVisit, days, selected, select, rowsFor, dragId, 
   </Card>
 }
 
-export function DayDetails({day,rows,add}: {add:()=>void;day: string;rows: Row[]}) {
-  const { ov, branch, trip, canEdit:editable, edit, patch } = useTrip()
+export function DayDetails({day,rows,add,editNight}: {editNight:()=>void;add:()=>void;day: string;rows: Row[]}) {
+  const { ov, branch, trip, canEdit:editable, edit } = useTrip()
   const canEdit=editable&&trip.start_date<=day&&day<=trip.end_date
-  const { toast } = useToast()
   const stays = ov.lodging.filter(l => l.check_in && l.check_in.slice(0,10) <= day && day < l.check_out.slice(0,10))
   const current = sleeping(ov)[day] || ''
-  const [draft,setDraft] = useState<string | null>(null)
-  const [saving,setSaving] = useState(false)
-  async function save(location: string) {
-    setSaving(true)
-    try {
-      const overnights = await api.put<Record<string,string>>(V1+'/trips/'+trip.id+'/overnights/'+day, {location})
-      patch({overnights})
-      setDraft(null)
-    } catch (err) { toast((err as Error).message,'err') }
-    finally { setSaving(false) }
-  }
   return <Card title={weekday(day,true)+', '+fmtDate(day,false)} className="day-detail"
     actions={canEdit && <button className="btn sm" onClick={add}><Icon name="plus" size={14}/> Add</button>}>
     {trip.start_date<=day && day<=trip.end_date && <><h4>Overnight</h4>
@@ -176,16 +148,9 @@ export function DayDetails({day,rows,add}: {add:()=>void;day: string;rows: Row[]
       <Icon name="bed" size={16}/><span>{current && 'Reserved · '}{l.name}</span>
     </button>)}
     {canEdit && branch!==0 && <small>Set the overnight in the alternative’s daily stage.</small>}
-    {canEdit && !branch && (draft === null ?
-      <button className="btn ghost sm" onClick={()=>setDraft(current)}>{current || stays.length ? 'Change overnight' : 'Set location'}</button> :
-      <form onSubmit={e=>{e.preventDefault();save(draft.trim())}}>
-        <input autoFocus aria-label="Overnight location" placeholder="Town, hut or campsite" maxLength={160} value={draft} onChange={e=>setDraft(e.target.value)}/>
-        <div className="row wrap">
-          <button className="btn sm primary" disabled={saving || !draft.trim()}>Save</button>
-          <button type="button" className="btn sm" disabled={saving} onClick={()=>setDraft(null)}>Cancel</button>
-          {ov.overnights[day] && <button type="button" className="btn sm ghost" disabled={saving} onClick={()=>save('')}>Clear</button>}
-        </div>
-      </form>)}
+    {canEdit && !branch && <button type="button" className="btn ghost sm" onClick={editNight}>
+      {current ? 'Edit overnight' : 'Set overnight'}
+    </button>}
     </>}<h4>Day plan</h4>
     {!rows.length && <span className="muted small">Free day</span>}
     {rows.map(r=><button key={r.key} className="detail-line" disabled={!r.onClick} onClick={r.onClick}>

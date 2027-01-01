@@ -17,7 +17,7 @@ func (s *Server) handleOvernight(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Location *string `json:"location"`
 	}
-	if date == "" || !validDate(date) || date < trip.StartDate || date > trip.EndDate || decode(r, &in) != nil || in.Location == nil || len([]rune(*in.Location)) > 160 {
+	if trip.StartDate == "" || date == "" || !validDate(date) || date < trip.StartDate || date > trip.EndDate || decode(r, &in) != nil || in.Location == nil || len([]rune(*in.Location)) > 160 {
 		writeErr(w, http.StatusBadRequest, "Expected a trip date and a location of up to 160 characters")
 		return
 	}
