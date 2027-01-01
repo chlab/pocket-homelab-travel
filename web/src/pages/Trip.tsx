@@ -134,7 +134,6 @@ export default function TripPage() {
           <div className="trip-header-tools">
             <WorldClocks key={t.id} />
             <div className="row wrap">
-              {last && <span className="small" title={'Last saved '+last}>Saved {last.split(', ').at(-1)}</span>}
               {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('place', null, {})}><Icon name="pin" size={15} />Place</button>}
               {state.canEdit && <button type="button" className="btn glass" onClick={() => edit('expense', null, { kind: running || t.end_date < today ? 'actual' : 'planned' })}><Icon name="wallet" size={15} />Cost</button>}
               <button disabled={offline} type="button" className="btn glass" onClick={() => edit('trip', t)}><Icon name="edit" size={15} />Edit</button>
