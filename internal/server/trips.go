@@ -568,8 +568,9 @@ func (s *Server) handleTripOverview(w http.ResponseWriter, r *http.Request) {
 	// Freshness of the cost sync.
 	_, syncedAt, _ := s.store.CacheGet(ctx, cacheKey(t.ID, "firefly-synced"))
 	writeJSON(w, http.StatusOK, map[string]any{
-		"world_clocks": clocks,
-		"branches":     branches, "reservations": reservations, "plans": plans, "activity_entries": entries, "entry_activities": owners,
+		"world_clocks":     clocks,
+		"has_custom_cover": t.CoverPath != "",
+		"branches":         branches, "reservations": reservations, "plans": plans, "activity_entries": entries, "entry_activities": owners,
 		"trip": t, "activities": activities, "activity_categories": activityCategories, "overnights": overnights, "places": places, "lodging": lodging, "transport": transport, "expenses": expenses,
 		"notes": notes, "checklists": lists, "journal": journal, "documents": docs, "budget": budget,
 		"integrations": map[string]any{
